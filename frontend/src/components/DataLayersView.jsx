@@ -9,25 +9,19 @@ import NewProjectsView, {
   preprocessProject,
 } from "./NewProjectsView";
 import Interventions from "@/components/Interventions";
+import { TourProvider } from "@/components/TourGuide";
+import { getTourForRole, hasCompletedTour } from "@/tours";
 
 // Fallback local datasets
-import localProjects from "@/data/projects.json";
-import localWells from "@/data/wells.json";
-import fallbackSites from "@/data/fallbackSites.json";
-import v1WellsCsv from "@/data/v1_wells_with_wards.csv?raw";
-import v1ProjectsCsv from "@/data/v1_projects_with_wards.csv?raw";
 import { getProjectImage } from "@/data/projectImages";
-import gbaCorporationsGeo from "@/data/gba_corporations.json";
+import { fetchLayer, getLoadedLayer } from "@/utils/mapLayers";
 
 // Modularized components and helpers
 import {
   SITE_TYPOLOGY_OPTIONS,
   INTERVENTION_TYPOLOGY_OPTIONS,
-  NEW_PROJECTS_DATA,
-  FLOOD_SPOTS_DATA,
-  WATERSHEDS_POLYGONS,
 } from "@/utils/constants";
-import { parseCSV, pointInPolygon, getCorporationForPoint, isPointInGeometry } from "@/utils/geoUtils";
+import { getCorporationForPoint, isPointInGeometry } from "@/utils/geoUtils";
 import { findCatchmentForPoint } from "@/data/delineatedCatchments";
 import {
   normalizeProject,
@@ -53,15 +47,18 @@ export { getCorporationForPoint } from "@/utils/geoUtils";
 const headerActionClass =
   "px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-[#dfebd5]/30 text-[#1F2A24] hover:text-[#347745] border border-[#C8D7BC] shadow-xs transition-colors cursor-pointer shrink-0";
 
-const DataLayersView = () => {
+const DataLayersView = ({ forceTour = false }) => {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const markersLayerGroupRef = useRef(null);
   const projectMarkersRef = useRef({});
   const siteMarkersRef = useRef({});
   const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
+  const { user, markTourCompleted } = useContext(AuthContext);
   const isConsultant = user?.role === "Consultant";
+  // Each role gets its own walkthrough (see src/tours)
+  const tour = getTourForRole(user?.role);
+  const tourDone = hasCompletedTour(user, tour);
 
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -140,8 +137,9 @@ const DataLayersView = () => {
   const [sitesData, setSitesData] = useState([]);
 
   useEffect(() => {
-    api.get('/sites')
-      .then((res) => {
+    // Corporations are needed to place each site in a corporation, so wait for both
+    Promise.all([api.get('/sites'), fetchLayer("gba_corporations").catch(() => null)])
+      .then(([res]) => {
         const data = res.data;
         if (Array.isArray(data) && data.length > 0) {
           console.log(
@@ -151,13 +149,13 @@ const DataLayersView = () => {
           console.log("All fetched sites details (full list):", data);
           setSitesData(data);
         } else {
-          console.warn("Sites API returned empty data, using local fallback dataset");
-          setSitesData(fallbackSites);
+          console.warn("Sites API returned no sites");
+          setSitesData([]);
         }
       })
       .catch((err) => {
-        console.warn("Could not load sites layer data from API, using local fallback:", err);
-        setSitesData(fallbackSites);
+        console.warn("Could not load sites from the API:", err);
+        setSitesData([]);
       });
   }, []);
 
@@ -179,13 +177,6 @@ const DataLayersView = () => {
   const [showWells, setShowWells] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
   const [showWards, setShowWards] = useState(false);
-  const [showAssemblyConst2, setShowAssemblyConst2] = useState(false);
-  const [showBengaluruAssembly, setShowBengaluruAssembly] = useState(false);
-  const [showKarnatakaAssembly, setShowKarnatakaAssembly] = useState(false);
-  const [showGbaWards, setShowGbaWards] = useState(false);
-  const [showGbaCorporations, setShowGbaCorporations] = useState(false);
-  const [showValleys, setShowValleys] = useState(false);
-  const [showGreenspaces, setShowGreenspaces] = useState(false);
 
   // New placeholder layers states
   const [showNewProjects, setShowNewProjects] = useState(false);
@@ -218,8 +209,7 @@ const DataLayersView = () => {
   useEffect(() => {
     if (!showNewProjects) return;
 
-    const fromApi = Array.isArray(sitesData) && sitesData.length > 0;
-    const projects = fromApi ? sitesData : fallbackSites;
+    const projects = Array.isArray(sitesData) ? sitesData : [];
     const withCoordinates = projects.filter(
       (site) => site.latitude != null && site.longitude != null,
     );
@@ -233,7 +223,7 @@ const DataLayersView = () => {
       `%c[Citywide BGG] ${projects.length} projects on the frontend`,
       "color:#347745;font-weight:bold;font-size:14px;",
     );
-    console.log("Source:", fromApi ? "API /sites" : "local fallback");
+    console.log("Source: API /sites");
     console.log("Projects received:", projects.length);
     console.log("With coordinates:", withCoordinates.length);
     console.log("By type:", byType);
@@ -288,15 +278,16 @@ const DataLayersView = () => {
   // Load GeoJSON data for the 3 searchable layers on mount
   useEffect(() => {
     Promise.all([
-      import("@/data/assembly_const2/bengaluru_assembly_const.json"),
-      import("@/data/gba_wards.json"),
+      fetchLayer("bengaluru_assembly").catch(() => null),
+      fetchLayer("gba_wards").catch(() => null),
+      fetchLayer("gba_corporations").catch(() => null),
     ])
-      .then(([assemblyMod, wardMod]) => {
+      .then(([assemblyGeo, wardGeo, gbaCorporationsGeo]) => {
         const items = [];
 
         // 1. Bengaluru Assemblies
-        if (assemblyMod.default?.features) {
-          assemblyMod.default.features.forEach((f, idx) => {
+        if (assemblyGeo?.features) {
+          assemblyGeo.features.forEach((f, idx) => {
             const props = f.properties || {};
             const name =
               props.AC_NAME ||
@@ -320,8 +311,8 @@ const DataLayersView = () => {
         }
 
         // 2. GBA Wards
-        if (wardMod.default?.features) {
-          wardMod.default.features.forEach((f, idx) => {
+        if (wardGeo?.features) {
+          wardGeo.features.forEach((f, idx) => {
             const props = f.properties || {};
             const name = props.wardName || props.Name || `Ward ${idx + 1}`;
             const corp = props.corporation || "";
@@ -496,28 +487,6 @@ const DataLayersView = () => {
     }
   };
 
-  // Watershed Explorer & Flood spots states & refs
-  const [activeWatershedId, setActiveWatershedId] = useState(null);
-  const [activeFloodSpotId, setActiveFloodSpotId] = useState(null);
-  const activeWatershedLayerRef = useRef(null);
-  const activeLinesLayerRef = useRef(null);
-
-  const handleSelectFloodSpot = (spot) => {
-    if (activeFloodSpotId === spot.id) {
-      setActiveFloodSpotId(null);
-      setActiveWatershedId(null);
-    } else {
-      setActiveFloodSpotId(spot.id);
-      setActiveWatershedId(spot.watershedId);
-      if (mapRef.current) {
-        mapRef.current.flyTo([spot.lat, spot.lng], 13, {
-          animate: true,
-          duration: 1,
-        });
-      }
-    }
-  };
-
   // ── Existing Interventions Two Sub-Layers Filter States ─────────
   // Sub-layer 1: Explore by site typology
   // Sub-layer 2: Explore by intervention typology
@@ -657,7 +626,7 @@ const DataLayersView = () => {
       }
     } else if (selectedCorps?.length === 1 && mapRef.current) {
       const corpName = selectedCorps[0];
-      const corpFeat = (gbaCorporationsGeo?.features || []).find(
+      const corpFeat = (getLoadedLayer("gba_corporations")?.features || []).find(
         (f) => (f.properties?.name || "").toLowerCase() === corpName.toLowerCase()
       );
       if (corpFeat) {
@@ -701,35 +670,19 @@ const DataLayersView = () => {
     }
   };
 
-  const assemblyConst2LayerRef = useRef(null);
-  const bengaluruAssemblyLayerRef = useRef(null);
-  const karnatakaAssemblyLayerRef = useRef(null);
   const wardsLayerGroupRef = useRef(null);
-  const gbaWardsLayerRef = useRef(null);
-  const gbaCorporationsLayerRef = useRef(null);
   const corpBrowseLayerRef = useRef(null);
-  const valleysLayerRef = useRef(null);
-  const greenspacesLayerRef = useRef(null);
   const floodHazardLayerRef = useRef(null);
   const floodingHotspotsLayerRef = useRef(null);
   const hotspotMarkersMapRef = useRef({});
 
-  const [loadingAssemblyConst2, setLoadingAssemblyConst2] = useState(false);
-  const [loadingBengaluruAssembly, setLoadingBengaluruAssembly] =
-    useState(false);
-  const [loadingKarnatakaAssembly, setLoadingKarnatakaAssembly] =
-    useState(false);
-  const [loadingGbaWards, setLoadingGbaWards] = useState(false);
-  const [loadingGbaCorporations, setLoadingGbaCorporations] = useState(false);
-  const [loadingValleys, setLoadingValleys] = useState(false);
-  const [loadingGreenspaces, setLoadingGreenspaces] = useState(false);
   const [loadingFloodHazard, setLoadingFloodHazard] = useState(false);
   const [loadingFloodingHotspots, setLoadingFloodingHotspots] = useState(false);
 
   // Corporation counts for City-Wide BGG projects (hoisted for corporation layer popups and click handlers)
   const corpProjectCounts = useMemo(() => {
     const counts = { East: 0, West: 0, North: 0, South: 0, Central: 0 };
-    const sitesToCount = sitesData && sitesData.length > 0 ? sitesData : fallbackSites;
+    const sitesToCount = sitesData || [];
     sitesToCount.forEach((site) => {
       const corp = getCorporationForPoint(
         site.latitude,
@@ -772,6 +725,8 @@ const DataLayersView = () => {
         const [projectsRes, wellsRes] = await Promise.all([
           api.get("/analytics/projects"),
           api.get("/analytics/wells"),
+          // corporation lookups need this layer before the points are processed
+          fetchLayer("gba_corporations").catch(() => null),
         ]);
 
         if (projectsRes.data && projectsRes.data.length > 0) {
@@ -786,19 +741,10 @@ const DataLayersView = () => {
         }
       } catch (err) {
         console.warn(
-          "⚠️ Failed to load datasets from backend API, using local fallback CSVs:",
+          "⚠️ Failed to load projects and wells from the backend API:",
           err.message,
         );
-        try {
-          loadedProjects = parseCSV(v1ProjectsCsv);
-          loadedWells = parseCSV(v1WellsCsv);
-          source = "Local Fallback (CSV v1)";
-        } catch (csvErr) {
-          console.error("Failed to parse fallback CSVs:", csvErr);
-          loadedProjects = localProjects;
-          loadedWells = localWells;
-          source = "Local Fallback (JSON)";
-        }
+        source = "Unavailable";
       } finally {
         const parsedProjects = loadedProjects
           .map(normalizeProject)
@@ -869,7 +815,7 @@ const DataLayersView = () => {
     map.getPane("corporationsPane").style.zIndex = 410;
     map.getPane("corporationsPane").style.pointerEvents = "none";
 
-    // 3. Catchments, Valleys, Flood Hazard, Greenspaces polygons
+    // 3. Flood hazard polygons
     map.createPane("catchmentsPane");
     map.getPane("catchmentsPane").style.zIndex = 430;
     map.getPane("catchmentsPane").style.pointerEvents = "none";
@@ -896,15 +842,8 @@ const DataLayersView = () => {
         mapRef.current.remove();
         mapRef.current = null;
       }
-      assemblyConst2LayerRef.current = null;
-      bengaluruAssemblyLayerRef.current = null;
-      karnatakaAssemblyLayerRef.current = null;
       wardsLayerGroupRef.current = null;
-      gbaWardsLayerRef.current = null;
-      gbaCorporationsLayerRef.current = null;
       corpBrowseLayerRef.current = null;
-      valleysLayerRef.current = null;
-      greenspacesLayerRef.current = null;
       floodHazardLayerRef.current = null;
       floodingHotspotsLayerRef.current = null;
       hotspotMarkersMapRef.current = {};
@@ -943,27 +882,10 @@ const DataLayersView = () => {
   // Load and render boundaries layers dynamically via modular hook
   useBoundaryLayers({
     mapRef,
-    assemblyConst2LayerRef,
-    bengaluruAssemblyLayerRef,
-    karnatakaAssemblyLayerRef,
-    wardsLayerGroupRef,
-    gbaWardsLayerRef,
-    gbaCorporationsLayerRef,
     corpBrowseLayerRef,
-    valleysLayerRef,
-    greenspacesLayerRef,
     floodHazardLayerRef,
     floodingHotspotsLayerRef,
     hotspotMarkersMapRef,
-    wellsRef,
-    projectsRef,
-    showAssemblyConst2,
-    showBengaluruAssembly,
-    showKarnatakaAssembly,
-    showGbaWards,
-    showGbaCorporations,
-    showValleys,
-    showGreenspaces,
     showNewFloodRisk,
     showFloodingHotspots,
     browseByCorporations,
@@ -972,13 +894,6 @@ const DataLayersView = () => {
     selectedHotspotRegions,
     corpProjectCounts,
     corpFloodCounts,
-    setLoadingAssemblyConst2,
-    setLoadingBengaluruAssembly,
-    setLoadingKarnatakaAssembly,
-    setLoadingGbaWards,
-    setLoadingGbaCorporations,
-    setLoadingValleys,
-    setLoadingGreenspaces,
     setLoadingFloodHazard,
     setLoadingFloodingHotspots,
     setSelectedItem,
@@ -1001,8 +916,7 @@ const DataLayersView = () => {
       setSelectedItem(null);
     } else if (
       selectedItem.isCorporation &&
-      !browseByCorporations &&
-      !showGbaCorporations
+      !browseByCorporations
     ) {
       setSelectedItem(null);
     } else if (
@@ -1017,7 +931,6 @@ const DataLayersView = () => {
     showProjects,
     showNewProjects,
     browseByCorporations,
-    showGbaCorporations,
     showFloodingHotspots,
     browseByHotspots,
   ]);
@@ -1030,12 +943,18 @@ const DataLayersView = () => {
 
   useEffect(() => {
     if (!selectedItem?.isHotspot) return;
-    const match = findCatchmentForPoint(selectedItem.lat, selectedItem.lng);
-    setActiveCatchment(match);
-    if (match) {
-      setShowNewProjects(true);
-      setIsRightDeckOpen(true);
-    }
+    let cancelled = false;
+    findCatchmentForPoint(selectedItem.lat, selectedItem.lng, selectedItem).then((match) => {
+      if (cancelled) return;
+      setActiveCatchment(match);
+      if (match) {
+        setShowNewProjects(true);
+        setIsRightDeckOpen(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedItem]);
 
   useEffect(() => {
@@ -1271,10 +1190,6 @@ const DataLayersView = () => {
           if (corp && !selectedCorpRegions[corp]) return false;
         }
 
-        if (activeWatershedId) {
-          const wsCoords = WATERSHEDS_POLYGONS[activeWatershedId].coords;
-          return matchesSearch && pointInPolygon(w.lat, w.lng, wsCoords);
-        }
         return matchesSearch;
       });
       items = [...items, ...filteredWells];
@@ -1302,17 +1217,6 @@ const DataLayersView = () => {
           if (corp && !selectedCorpRegions[corp]) matchesFilter = false;
         }
 
-        if (activeWatershedId) {
-          const hasMatchingId = p.watershedId === activeWatershedId;
-          const wsCoords = WATERSHEDS_POLYGONS[activeWatershedId].coords;
-          const isInsidePolygon = pointInPolygon(p.lat, p.lng, wsCoords);
-          return (
-            matchesSearch &&
-            matchesFilter &&
-            (hasMatchingId || isInsidePolygon)
-          );
-        }
-
         return matchesSearch && matchesFilter;
       });
       items = [...items, ...filteredProjects];
@@ -1327,62 +1231,6 @@ const DataLayersView = () => {
   };
 
   const filteredItems = getFilteredItems();
-
-  // Render Watershed Boundary and connection lines
-  useEffect(() => {
-    if (!mapRef.current) return;
-    const map = mapRef.current;
-
-    if (activeWatershedLayerRef.current) {
-      map.removeLayer(activeWatershedLayerRef.current);
-      activeWatershedLayerRef.current = null;
-    }
-    if (activeLinesLayerRef.current) {
-      map.removeLayer(activeLinesLayerRef.current);
-      activeLinesLayerRef.current = null;
-    }
-
-    if (activeWatershedId) {
-      const wsInfo = WATERSHEDS_POLYGONS[activeWatershedId];
-      if (wsInfo && wsInfo.coords) {
-        const polygon = L.polygon(wsInfo.coords, {
-          pane: "catchmentsPane",
-          color: wsInfo.color,
-          weight: 2.5,
-          fillColor: wsInfo.color,
-          fillOpacity: 0.15,
-          dashArray: "5, 5",
-        }).addTo(map);
-
-        activeWatershedLayerRef.current = polygon;
-        map.fitBounds(polygon.getBounds(), { padding: [40, 40] });
-
-        const linesGroup = L.layerGroup().addTo(map);
-        const spot = FLOOD_SPOTS_DATA.find((s) => s.id === activeFloodSpotId);
-        if (spot) {
-          const matchingProjects = NEW_PROJECTS_DATA.filter(
-            (p) => p.watershedId === activeWatershedId,
-          );
-          matchingProjects.forEach((proj) => {
-            L.polyline(
-              [
-                [spot.lat, spot.lng],
-                [proj.lat, proj.lng],
-              ],
-              {
-                pane: "catchmentsPane",
-                color: "#ef4444",
-                weight: 1.5,
-                opacity: 0.6,
-                dashArray: "4, 4",
-              },
-            ).addTo(linesGroup);
-          });
-        }
-        activeLinesLayerRef.current = linesGroup;
-      }
-    }
-  }, [activeWatershedId, activeFloodSpotId]);
 
   // Render Markers on Map when toggles, search filters, or datasets change
   useEffect(() => {
@@ -1487,7 +1335,7 @@ const DataLayersView = () => {
 
     if (showNewProjects || browseByCorporations) {
       // ── Use live data from /api/sites ─────────────────────────────────────
-      const liveProjects = (sitesData && sitesData.length > 0 ? sitesData : fallbackSites).filter(
+      const liveProjects = (sitesData || []).filter(
         (site) => site.latitude != null && site.longitude != null,
       );
 
@@ -1551,13 +1399,6 @@ const DataLayersView = () => {
         visibleSites = visibleSites.filter((site) =>
           isPointInGeometry(site.latitude, site.longitude, geometry)
         );
-      } else if (activeWatershedId) {
-        const wsCoords = WATERSHEDS_POLYGONS[activeWatershedId]?.coords;
-        if (wsCoords) {
-          visibleSites = visibleSites.filter((site) =>
-            pointInPolygon(site.latitude, site.longitude, wsCoords)
-          );
-        }
       }
 
       if (showNewProjects) {
@@ -1723,7 +1564,6 @@ const DataLayersView = () => {
     selectedSiteTypologies,
     selectedInterventionTypologies,
     sitesData,
-    activeWatershedId,
     activeCatchment,
     appliedFundFilters,
   ]);
@@ -1899,7 +1739,128 @@ const DataLayersView = () => {
     }, 400);
   }, []);
 
+  const handleTourStepChange = useCallback((stepIndex, step) => {
+    if (!step) return;
+    // Steps can reuse another step's map setup (e.g. the consultant tour reuses the funder ones)
+    const setupId = step.setup || step.id;
+
+    // Immediately & smoothly invalidate map size on any step transition (Next or Back)
+    if (mapRef.current) {
+      mapRef.current.invalidateSize({ pan: false });
+      setTimeout(() => mapRef.current?.invalidateSize({ pan: false }), 80);
+      setTimeout(() => mapRef.current?.invalidateSize({ pan: false }), 250);
+      setTimeout(() => mapRef.current?.invalidateSize({ pan: false }), 600);
+    }
+
+    if (setupId === "whats-happening") {
+      setOpenSections((prev) => ({ ...prev, happening: true }));
+    } else if (setupId === "project-telemetry") {
+      setOpenSections((prev) => ({ ...prev, happening: true }));
+      setShowProjects(true);
+
+      setTimeout(() => {
+        const marker =
+          projectMarkersRef.current["Challakere lake rejuvenation"] ||
+          Object.values(projectMarkersRef.current)[0];
+        if (marker && mapRef.current) {
+          mapRef.current.setView(marker.getLatLng(), 13, { animate: true });
+          marker.openPopup();
+          setTimeout(() => {
+            const popupEl = document.querySelector(".leaflet-popup");
+            if (popupEl) {
+              popupEl.setAttribute("data-tour", "project-popup");
+            }
+          }, 150);
+        }
+      }, 350);
+    } else if (setupId === "water-risks") {
+      setOpenSections((prev) => ({ ...prev, risks: true }));
+    } else if (setupId === "assess-placement") {
+      setOpenSections((prev) => ({ ...prev, happening: true, risks: true, groundwater: true }));
+      setShowProjects(true);
+      setShowNewFloodRisk(true);
+      setShowWells(true);
+    } else if (setupId === "explore-potential-projects") {
+      setOpenSections((prev) => ({ ...prev, projects: true }));
+    } else if (setupId === "flood-hotspot-map") {
+      setShowNewProjects(false);
+      setShowFloodingHotspots(true);
+      let hotspotAttempts = 0;
+      const focusHotspot = () => {
+        if (!mapRef.current) return;
+        mapRef.current.invalidateSize({ pan: false });
+        const marker = Object.values(hotspotMarkersMapRef.current)[0];
+        if (!marker && ++hotspotAttempts < 20) setTimeout(focusHotspot, 250);
+        if (marker) {
+          const latlng = marker.getLatLng();
+          const lngShift = window.innerWidth >= 1024 ? 0.018 : 0;
+          mapRef.current.setView([latlng.lat, latlng.lng + lngShift], 13, { animate: true });
+          marker.openPopup();
+          setTimeout(() => {
+            const popupEl = document.querySelector(".leaflet-popup");
+            if (popupEl) {
+              popupEl.setAttribute("data-tour", "hotspot-popup");
+            }
+          }, 120);
+        } else {
+          const lngShift = window.innerWidth >= 1024 ? 0.018 : 0;
+          mapRef.current.setView([12.9569, 77.7359 + lngShift], 13, { animate: true });
+        }
+      };
+
+      focusHotspot();
+      setTimeout(focusHotspot, 500);
+    } else if (setupId === "fund-projects") {
+      setShowFloodingHotspots(false);
+      setOpenSections((prev) => ({ ...prev, projects: true }));
+      setShowNewProjects(true);
+      setIsRightDeckOpen(true);
+
+      let attempts = 0;
+      const selectFirstProject = () => {
+        const marker = Object.values(siteMarkersRef.current)[0];
+        if (marker) {
+          marker.fire("click");
+        } else if (++attempts < 15) {
+          setTimeout(selectFirstProject, 200);
+        }
+      };
+      setTimeout(selectFirstProject, 300);
+    }
+  }, []);
+
+  const handleTourComplete = useCallback(() => {
+    // 1. Mark tour as completed in database for user so they become an "old" user
+    if (user && !tourDone && typeof markTourCompleted === "function") {
+      markTourCompleted(tour.id);
+    }
+    // 2. If launched via /tour or /dashboard/tour, clean URL back to /dashboard
+    if (location.pathname === "/tour" || location.pathname === "/dashboard/tour") {
+      navigate("/dashboard", { replace: true });
+    }
+    setShowNewFloodRisk(true);
+    setShowWells(false);
+    setShowProjects(false);
+    setShowFloodingHotspots(false);
+    setShowWards(false);
+    setShowNewProjects(false);
+  }, [user, tourDone, tour.id, markTourCompleted, location.pathname, navigate]);
+
+  // Tour auto-starts:
+  // 1. Forced if accessed via /tour or /dashboard/tour (or forceTour prop)
+  // 2. Automatically for users who haven't finished their role's tour yet
+  const isTourRoute = forceTour || location.pathname === "/tour" || location.pathname === "/dashboard/tour";
+  const isDashboardMapVisible = !activeDetailView && !searchParams.get("detail");
+  const shouldAutoStart = isTourRoute || (isDashboardMapVisible && Boolean(user) && !tourDone);
+
   return (
+    <TourProvider
+      steps={tour.steps}
+      tourKey={tour.id}
+      onStepChange={handleTourStepChange}
+      onComplete={handleTourComplete}
+      autoStart={shouldAutoStart}
+    >
     <div className={`${activeDetailView ? "max-w-[1680px] xl:max-w-[1920px] 2xl:max-w-[2200px]" : "max-w-[1650px] 2xl:max-w-[1850px]"} w-full mx-auto px-3 sm:px-4 lg:px-6 xl:px-8 py-4 text-left relative`}>
       {activeDetailView && (
         <div className="w-full text-left animate-[fadeIn_0.2s_ease-out_forwards]">
@@ -2027,20 +1988,6 @@ const DataLayersView = () => {
               setHotspotSearchQuery={setHotspotSearchQuery}
               showWards={showWards}
               setShowWards={setShowWards}
-              showAssemblyConst2={showAssemblyConst2}
-              setShowAssemblyConst2={setShowAssemblyConst2}
-              showBengaluruAssembly={showBengaluruAssembly}
-              setShowBengaluruAssembly={setShowBengaluruAssembly}
-              showKarnatakaAssembly={showKarnatakaAssembly}
-              setShowKarnatakaAssembly={setShowKarnatakaAssembly}
-              showGbaWards={showGbaWards}
-              setShowGbaWards={setShowGbaWards}
-              showGbaCorporations={showGbaCorporations}
-              setShowGbaCorporations={setShowGbaCorporations}
-              showValleys={showValleys}
-              setShowValleys={setShowValleys}
-              showGreenspaces={showGreenspaces}
-              setShowGreenspaces={setShowGreenspaces}
               projects={projects}
               wells={wells}
               sitesData={sitesData}
@@ -2049,13 +1996,6 @@ const DataLayersView = () => {
               corpFloodCounts={corpFloodCounts}
               filteredHotspotsList={filteredHotspotsList}
               handleSelectHotspotFromList={handleSelectHotspotFromList}
-              loadingAssemblyConst2={loadingAssemblyConst2}
-              loadingBengaluruAssembly={loadingBengaluruAssembly}
-              loadingKarnatakaAssembly={loadingKarnatakaAssembly}
-              loadingGbaWards={loadingGbaWards}
-              loadingGbaCorporations={loadingGbaCorporations}
-              loadingValleys={loadingValleys}
-              loadingGreenspaces={loadingGreenspaces}
               loadingFloodHazard={loadingFloodHazard}
               loadingFloodingHotspots={loadingFloodingHotspots}
               searchText={searchText}
@@ -2144,12 +2084,13 @@ const DataLayersView = () => {
                 <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
                   {isConsultant ? (
                     [
-                      ["Register a Project", "/registerproject"],
-                      ["Design calculator", "/designcalculator"],
-                      ["BGG guidelines", "/bggguidelines"],
-                    ].map(([label, path]) => (
+                      ["Register a Project", "/registerproject", "consultant-register-project"],
+                      ["Design calculator", "/designcalculator", "consultant-design-calculator"],
+                      ["BGG guidelines", "/bggguidelines", "consultant-bgg-guidelines"],
+                    ].map(([label, path, tourId]) => (
                       <button
                         key={path}
+                        data-tour={tourId}
                         type="button"
                         onClick={() => navigate(path)}
                         className={headerActionClass}
@@ -2279,6 +2220,7 @@ const DataLayersView = () => {
         )}
       </div>
     </div>
+    </TourProvider>
   );
 };
 

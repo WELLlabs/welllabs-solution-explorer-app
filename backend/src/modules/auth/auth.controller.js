@@ -33,6 +33,8 @@ const formatUserResponse = (user, token) => ({
   authProvider: user.authProvider || 'local',
   avatar: user.avatar || '',
   isProfileComplete: user.isProfileComplete || false,
+  hasSeenTour: Boolean(user.hasSeenTour),
+  seenTours: Array.isArray(user.seenTours) ? user.seenTours : [],
   token: token || undefined,
 });
 
@@ -775,6 +777,30 @@ const logout = async (req, res) => {
   res.json({ message: 'Logged out successfully' });
 };
 
+// @desc    Mark tour as completed for authenticated user
+// @route   POST /api/auth/tour-completed
+const markTourCompleted = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    const { tourId } = req.body || {};
+    if (tourId !== undefined && (typeof tourId !== 'string' || !/^[a-z0-9-]{1,64}$/.test(tourId))) {
+      return res.status(400).json({ message: 'Invalid tour id' });
+    }
+    user.hasSeenTour = true;
+    if (tourId && !user.seenTours.includes(tourId)) {
+      user.seenTours.push(tourId);
+    }
+    await user.save();
+    res.json({ success: true, hasSeenTour: true, seenTours: user.seenTours });
+  } catch (error) {
+    console.error('Error marking tour completed:', error);
+    res.status(500).json({ message: 'Server error updating tour status' });
+  }
+};
+
 const generateToken = (user) => {
   const secret = process.env.JWT_SECRET || 'fallback_secret_key_change_me_later';
   return jwt.sign({ id: user._id, role: user.role, tv: user.tokenVersion || 0 }, secret, { expiresIn: '30d' });
@@ -799,5 +825,6 @@ module.exports = {
   deleteUser,
   getMe,
   logout,
+  markTourCompleted,
 };
 

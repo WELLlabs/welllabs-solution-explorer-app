@@ -4,9 +4,9 @@ const CASE_STUDIES = [
   {
     id: 'singapore',
     city: 'Singapore',
-    emoji: '🌊',
-    color: '#0ea5e9',
-    colorLight: '#e0f2fe',
+    icon: 'river',
+    color: '#3669A9', // ocean deep
+    colorLight: '#E6EEF7',
     programme: 'ABC Waters Programme',
     project: 'Bishan-Ang Mo Kio Park Restoration',
     tags: ['Stormwater Management', 'River Restoration', 'Urban Park'],
@@ -49,7 +49,7 @@ const CASE_STUDIES = [
     ],
     sourceLink: 'https://una.city/nbs/singapore/bishan-ang-mo-kio-park-kallang-river-restoration',
     beforeAfter: {
-      beforeSrc: '/images/Singapore_before.png',
+      beforeSrc: '/images/Singapore_before_canal.png',
       afterSrc: '/images/Singapore_after.png',
       beforeAlt: 'Singapore Kallang River concrete canal before restoration',
       afterAlt: 'Singapore Bishan-Ang Mo Kio Park naturalized river after restoration',
@@ -62,9 +62,9 @@ const CASE_STUDIES = [
   {
     id: 'copenhagen',
     city: 'Copenhagen',
-    emoji: '⛈️',
-    color: '#8b5cf6',
-    colorLight: '#ede9fe',
+    icon: 'rain',
+    color: '#347745', // turf green
+    colorLight: '#E8F1E1',
     programme: 'Cloudburst Management Plan',
     project: 'Tåsinge Plads & Climate Quarter Østerbro',
     tags: ['Extreme Events', 'Blue-Green Spaces', 'Cloudburst Resilience'],
@@ -122,9 +122,9 @@ const CASE_STUDIES = [
   {
     id: 'rotterdam',
     city: 'Rotterdam',
-    emoji: '🌊',
-    color: '#10b981',
-    colorLight: '#d1fae5',
+    icon: 'waves',
+    color: '#6E6455', // earth
+    colorLight: '#F1EEE8',
     programme: 'Room for the River',
     project: 'Nijmegen Waal River Widening',
     tags: ['River Widening', 'Dike Relocation', 'Secondary Channel'],
@@ -185,6 +185,38 @@ const CASE_STUDIES = [
 ];
 
 /* ---------- Scroll reveal wrapper ---------- */
+// Simple line icons (replace emoji so they match the illustrated style of the site)
+const ICON_PATHS = {
+  river: ['M3 7c2.5-2 5.5-2 8 0s5.5 2 8 0', 'M3 12c2.5-2 5.5-2 8 0s5.5 2 8 0', 'M3 17c2.5-2 5.5-2 8 0s5.5 2 8 0'],
+  rain: ['M17.5 15a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.3 1.8A3.6 3.6 0 0 0 7 15', 'M8 18l-1 2', 'M12 18l-1 2', 'M16 18l-1 2'],
+  waves: ['M2 14c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2', 'M2 19c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2', 'M12 4v6', 'M9 7l3 3 3-3'],
+  alert: ['M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', 'M12 9v4', 'M12 17h.01'],
+  check: ['M22 11.1V12a10 10 0 1 1-5.9-9.1', 'M22 4 12 14l-3-3'],
+  compare: ['M12 3v18', 'M8 8l-4 4 4 4', 'M16 8l4 4-4 4'],
+  chart: ['M3 3v18h18', 'M7 15l4-4 3 3 5-6'],
+  book: ['M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z', 'M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'],
+  pin: ['M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z', 'M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+};
+
+const LineIcon = ({ name, size = 20, color = 'currentColor', className = '' }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    {(ICON_PATHS[name] || []).map((d) => (
+      <path key={d} d={d} />
+    ))}
+  </svg>
+);
+
 const Reveal = ({ children, delay = 0, className = '' }) => {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
@@ -280,7 +312,7 @@ const CaseStudyBeforeAfterSlider = ({ beforeAfter, cityColor }) => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#C8D7BC]/40 pb-3.5">
         <div>
           <h3 className="text-base md:text-[17px] font-bold text-[#1F2A24] m-0 flex items-center gap-2">
-            <span>🔄</span>
+            <LineIcon name="compare" size={18} color={cityColor} />
             <span>Visual Transformation: Before &amp; After</span>
           </h3>
           <p className="text-xs text-[#6E6455] m-0 mt-0.5">
@@ -328,7 +360,7 @@ const CaseStudyBeforeAfterSlider = ({ beforeAfter, cityColor }) => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-[21/9] max-h-[640px] rounded-xl sm:rounded-2xl overflow-hidden cursor-ew-resize select-none bg-slate-900 border border-slate-200 shadow-md touch-none focus:outline-hidden focus:ring-2 focus:ring-sky-500/50"
+        className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-[21/9] max-h-[640px] rounded-xl sm:rounded-2xl overflow-hidden cursor-ew-resize select-none bg-slate-900 border border-slate-200 shadow-md touch-none focus:outline-hidden focus:ring-2 focus:ring-[#3669A9]/50"
       >
         {/* AFTER Image (Full Background) */}
         <img
@@ -353,7 +385,7 @@ const CaseStudyBeforeAfterSlider = ({ beforeAfter, cityColor }) => {
 
         {/* Floating BEFORE Badge */}
         <div
-          className="absolute top-3.5 left-3.5 flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-red-600/90 text-white backdrop-blur-md shadow-md border border-white/20 pointer-events-none transition-opacity duration-200 z-10"
+          className="absolute top-3.5 left-3.5 flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#6E6455]/90 text-white backdrop-blur-md shadow-md border border-white/20 pointer-events-none transition-opacity duration-200 z-10"
           style={{ opacity: showBeforeBadge ? 1 : 0 }}
         >
           <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>
@@ -362,7 +394,7 @@ const CaseStudyBeforeAfterSlider = ({ beforeAfter, cityColor }) => {
 
         {/* Floating AFTER Badge */}
         <div
-          className="absolute top-3.5 right-3.5 flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-600/90 text-white backdrop-blur-md shadow-md border border-white/20 pointer-events-none transition-opacity duration-200 z-10"
+          className="absolute top-3.5 right-3.5 flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#347745]/90 text-white backdrop-blur-md shadow-md border border-white/20 pointer-events-none transition-opacity duration-200 z-10"
           style={{ opacity: showAfterBadge ? 1 : 0 }}
         >
           <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>
@@ -387,7 +419,7 @@ const CaseStudyBeforeAfterSlider = ({ beforeAfter, cityColor }) => {
           style={{
             left: `${position}%`,
             cursor: isDragging ? 'grabbing' : 'ew-resize',
-            ringColor: cityColor || '#0ea5e9',
+            ringColor: cityColor || '#3669A9',
           }}
         >
           <div className="flex items-center gap-1 text-slate-700 font-bold text-xs">
@@ -403,8 +435,8 @@ const CaseStudyBeforeAfterSlider = ({ beforeAfter, cityColor }) => {
 
         {/* Drag Interaction Prompt */}
         {!isDragging && position === 50 && (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur-md text-white text-[11px] font-medium px-3.5 py-1 rounded-full pointer-events-none shadow-sm flex items-center gap-1.5 animate-pulse z-10">
-            <span>⟵ Drag stick to compare ⟶</span>
+          <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-md text-white text-[11px] font-medium px-3.5 py-1 rounded-full pointer-events-none shadow-sm flex items-center gap-1.5 animate-pulse z-10">
+            <span>⟵ Drag to compare ⟶</span>
           </div>
         )}
       </div>
@@ -546,7 +578,7 @@ const CaseStudies = ({ highlightedCaseTitle, clearHighlight }) => {
         }
       `}</style>
 
-      <ScrollProgress color={active?.color || '#0ea5e9'} />
+      <ScrollProgress color={active?.color || '#3669A9'} />
 
       {/* Page Header */}
       <div className="border-b-1.5 border-[#A99E8A]/40 pb-5 text-left">
@@ -598,11 +630,11 @@ const CaseStudies = ({ highlightedCaseTitle, clearHighlight }) => {
               onClick={() => setActiveId(cs.id)}
             >
               <span
-                className={`text-xl sm:text-lg leading-none transition-transform duration-300 ${
-                  isSelected ? 'scale-125' : 'grayscale opacity-60 hover:opacity-85'
+                className={`leading-none transition-all duration-300 ${
+                  isSelected ? 'scale-110' : 'opacity-60 hover:opacity-85'
                 }`}
               >
-                {cs.emoji}
+                <LineIcon name={cs.icon} size={18} color={isSelected ? cs.color : '#6E6455'} />
               </span>
               <span className="max-w-full truncate">{cs.city}</span>
             </button>
@@ -630,11 +662,19 @@ const CaseStudies = ({ highlightedCaseTitle, clearHighlight }) => {
               />
 
               <div className="flex items-center gap-3 sm:gap-5 md:flex-row flex-col text-left md:items-center items-start">
-                <span className="text-[36px] sm:text-[48px] leading-none shrink-0 animate-[float_4s_ease-in-out_infinite] motion-reduce:animate-none drop-shadow-lg">{active.emoji}</span>
+                <span
+                  className="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/80 border flex items-center justify-center shadow-sm animate-[float_4s_ease-in-out_infinite] motion-reduce:animate-none"
+                  style={{ borderColor: active.color + '40' }}
+                >
+                  <LineIcon name={active.icon} size={30} color={active.color} />
+                </span>
                 <div>
                   <div className="text-[13px] font-bold tracking-wider uppercase mb-1" style={{ color: active.color }}>{active.programme}</div>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#1F2A24] m-0 mb-1.5 tracking-tight">{active.city}: {active.programme}</h2>
-                  <div className="text-sm text-[#6E6455] font-medium">📍 {active.project}</div>
+                  <div className="text-sm text-[#6E6455] font-medium flex items-center gap-1.5">
+                    <LineIcon name="pin" size={14} />
+                    {active.project}
+                  </div>
                 </div>
               </div>
 
@@ -652,7 +692,7 @@ const CaseStudies = ({ highlightedCaseTitle, clearHighlight }) => {
                   <Reveal key={i} delay={i * 100}>
                     <div className="flex flex-col gap-1 text-left">
                       <div className="text-xl sm:text-[26px] font-extrabold leading-tight" style={{ color: active.color }}><CountUp value={s.value} /></div>
-                      <div className="text-xs text-slate-500 font-medium leading-normal">{s.label}</div>
+                      <div className="text-xs text-[#6E6455] font-medium leading-normal">{s.label}</div>
                     </div>
                   </Reveal>
                 ))}
@@ -663,13 +703,17 @@ const CaseStudies = ({ highlightedCaseTitle, clearHighlight }) => {
           {/* Challenge + Solution */}
           <Reveal>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="bg-white border border-[#C8D7BC]/80 rounded-2xl p-6 sm:p-7 flex flex-col gap-2.5 text-left shadow-sm border-t-4 border-t-amber-500 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
-                <div className="text-[22px]">⚠️</div>
+              <div className="bg-white border border-[#C8D7BC]/80 rounded-2xl p-6 sm:p-7 flex flex-col gap-2.5 text-left shadow-sm border-t-4 border-t-[#F2C230] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
+                <span className="w-10 h-10 rounded-xl bg-[#F2C230]/20 flex items-center justify-center text-[#6E6455]">
+                  <LineIcon name="alert" size={20} />
+                </span>
                 <h3 className="text-base font-bold text-[#1F2A24] m-0">{active.challenge.title}</h3>
                 <p className="text-[14.5px] text-[#1F2A24] leading-relaxed m-0">{active.challenge.text}</p>
               </div>
-              <div className="bg-white border border-[#C8D7BC]/80 rounded-2xl p-6 sm:p-7 flex flex-col gap-2.5 text-left shadow-sm border-t-4 border-t-emerald-600 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
-                <div className="text-[22px]">✅</div>
+              <div className="bg-white border border-[#C8D7BC]/80 rounded-2xl p-6 sm:p-7 flex flex-col gap-2.5 text-left shadow-sm border-t-4 border-t-[#347745] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
+                <span className="w-10 h-10 rounded-xl bg-[#347745]/12 flex items-center justify-center text-[#347745]">
+                  <LineIcon name="check" size={20} />
+                </span>
                 <h3 className="text-base font-bold text-[#1F2A24] m-0">{active.solution.title}</h3>
                 <p className="text-[14.5px] text-[#1F2A24] leading-relaxed m-0">{active.solution.text}</p>
               </div>
@@ -709,7 +753,10 @@ const CaseStudies = ({ highlightedCaseTitle, clearHighlight }) => {
           {/* Measured Outcomes Table */}
           <Reveal>
             <div className="bg-white border border-[#C8D7BC]/80 rounded-2xl p-5 sm:p-7 md:px-8 text-left shadow-sm">
-              <h3 className="text-base md:text-[17px] font-bold text-[#1F2A24] m-0 mb-4">📊 Measured Outcomes</h3>
+              <h3 className="text-base md:text-[17px] font-bold text-[#1F2A24] m-0 mb-4 flex items-center gap-2">
+                <LineIcon name="chart" size={18} color={active.color} />
+                Measured Outcomes
+              </h3>
               <div className="overflow-x-auto rounded-xl border border-[#C8D7BC]/70">
                 <table className="w-full border-collapse text-sm">
                   <thead className="bg-[#C8D7BC]/25 border-b border-[#A99E8A]/30">
@@ -736,7 +783,10 @@ const CaseStudies = ({ highlightedCaseTitle, clearHighlight }) => {
           {/* Sources & References */}
           <Reveal>
             <div className="bg-white border border-[#C8D7BC]/80 rounded-2xl p-5 sm:p-7 md:px-8 flex flex-col gap-4 text-left shadow-sm">
-              <h3 className="text-base md:text-[17px] font-bold text-[#1F2A24] m-0 mb-4">📚 Sources & References</h3>
+              <h3 className="text-base md:text-[17px] font-bold text-[#1F2A24] m-0 mb-4 flex items-center gap-2">
+                <LineIcon name="book" size={18} color={active.color} />
+                Sources &amp; References
+              </h3>
               <ul className="list-none p-0 m-0 flex flex-col gap-2 text-left">
                 {active.sources.map((src, i) => (
                   <li key={i} className="text-[13.5px] text-[#1F2A24] leading-relaxed p-2.5 bg-[#C8D7BC]/10 rounded-lg border-l-3 border-[#347745]">{src.text}</li>

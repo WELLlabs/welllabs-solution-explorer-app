@@ -59,6 +59,18 @@ const Header = ({ user, onLogout }) => {
 
         {/* Right: user details + actions */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* DO NOT REMOVE THIS COMMENT - Uncomment when you want to show the Header Tour button */}
+          {/*
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard/tour')}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-[#F4F6F2] text-[#3669A9] border border-[#3669A9]/30 transition-all cursor-pointer shadow-xs hover:border-[#3669A9]"
+            title="Take a guided tour of the dashboard"
+          >
+            <span>📖</span>
+            <span className="hidden sm:inline">Tour</span>
+          </button>
+          */}
           {user ? (
             <>
               <div className="flex items-center gap-2 bg-[#F4F6F2] p-1 md:pl-4 md:pr-1.5 md:py-1.5 rounded-full border border-[#C8D7BC]">

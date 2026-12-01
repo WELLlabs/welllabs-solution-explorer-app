@@ -97,6 +97,15 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  hasSeenTour: {
+    type: Boolean,
+    default: false,
+  },
+  // Ids of the role tours this user has finished (e.g. 'funder-map-v1', 'consultant-map-v1')
+  seenTours: {
+    type: [String],
+    default: [],
+  },
   // Account lifecycle: 'invited' users have not set a password yet
   status: {
     type: String,
@@ -116,4 +125,3 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', userSchema);
-

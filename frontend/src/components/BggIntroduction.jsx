@@ -267,7 +267,7 @@ const BggIntroduction = ({ onNavigateToCase, onSetActiveTab }) => {
         </div>
 
         {/* ---------- Stats card ---------- */}
-        <div className="order-6 relative w-full max-w-3xl mx-auto z-10 flex justify-around gap-3 sm:gap-6 rounded-xl bg-white/95 px-3 sm:px-6 py-3 shadow-md backdrop-blur-sm border border-white/60 xl:absolute xl:left-[44%] xl:top-[2%] xl:w-auto xl:max-w-none xl:mx-0 xl:justify-start xl:gap-[2.5vw] xl:px-[1.2vw] xl:py-[0.6vw]">
+        <div className="order-6 relative w-full max-w-3xl mx-auto z-10 flex justify-around gap-3 sm:gap-6 rounded-xl bg-white/95 px-3 sm:px-6 py-3 shadow-md backdrop-blur-sm border border-white/60 xl:absolute xl:left-[46%] xl:top-[2%] xl:w-auto xl:max-w-none xl:mx-0 xl:justify-start xl:gap-[2.5vw] xl:px-[1.2vw] xl:py-[0.6vw]">
           {STATS.map((s) => (
             <div key={s.label} className="text-center leading-tight">
               <div className="text-lg sm:text-2xl xl:text-[1.15vw] font-black text-slate-800">{s.value}</div>
@@ -277,24 +277,24 @@ const BggIntroduction = ({ onNavigateToCase, onSetActiveTab }) => {
         </div>
 
         {/* ---------- Headline ---------- */}
-        <h1 className="order-1 relative font-serif text-[26px] sm:text-4xl md:text-[42px] leading-[1.22] font-extrabold text-slate-900 z-10 xl:absolute xl:left-[2.5%] xl:top-[2.2%] xl:max-w-[41%] xl:text-[2.05vw]">
-          Transforming Bengaluru into a
+        <h1 className="order-1 relative font-serif text-[26px] sm:text-4xl md:text-[42px] leading-[1.22] font-extrabold text-slate-900 z-10 xl:absolute xl:left-[2.5%] xl:top-[2.2%] xl:max-w-[42%] xl:text-[2.05vw]">
+          How can we transform Bangalore into a 
           <br />
-          <span className="font-bold text-[#1C6FB8]">Water-Secure</span> &amp;{" "}
-          <span className="font-bold text-[#2F6B3A]">Climate-Resilient</span> City
+          <span className="font-bold text-[#3669A9]">Water-Secure</span> &amp;{" "}
+          <span className="font-bold text-[#347745]">Climate-Resilient</span> City?
         </h1>
 
         {/* ---------- Yellow banner (bleeds directly off the left edge) ---------- */}
         <div className="order-2 relative -ml-4 sm:-ml-6 md:-ml-10 w-[calc(100%+1rem)] sm:w-[calc(100%+1.5rem)] md:w-2/3 rounded-r-2xl bg-[#F2C230] px-5 sm:px-8 py-3 sm:py-4 shadow-md z-10 border-y border-r border-amber-300/40 xl:absolute xl:left-0 xl:top-[16%] xl:ml-0 xl:w-[41%] xl:px-[2.8vw] xl:py-[0.95vw]">
-          <p className="text-sm sm:text-lg xl:text-[1.35vw] font-semibold leading-tight text-white/95 uppercase tracking-wide">
+          <p className="text-sm sm:text-lg xl:text-[1.35vw] font-semibold leading-tight text-[#1F2A24]/80 uppercase tracking-wide">
             Let&apos;s turn Bengaluru into a
           </p>
           <div className="mt-0.5">
             <RandomLetterSwap
               label="Blue Green Grey City"
               mode="pingpong"
-              color="#FFFFFF"
-              className="text-2xl sm:text-4xl xl:text-[2.2vw] font-black leading-tight text-white tracking-tight cursor-pointer"
+              color="#1F2A24"
+              className="text-2xl sm:text-4xl xl:text-[2.2vw] font-black leading-tight text-[#1F2A24] tracking-tight cursor-pointer"
             />
           </div>
         </div>

@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const User = require('../../models/User');
 const AuditLog = require('../../models/AuditLog');
 const FailedLogin = require('../../models/FailedLogin');
-const FloodHotspot = require('../../models/FloodHotspot');
+const AdminFloodHotspot = require('../../models/AdminFloodHotspot');
 const { logAudit } = require('../../utils/audit');
 const { roleForRegistration, hashToken, frontendOrigin } = require('../auth/auth.controller');
 const { sendEmail } = require('../../utils/mailer');
@@ -380,7 +380,7 @@ const importLayer = async (req, res) => {
 // GET /api/flood-hotspots (public)
 const getFloodHotspots = async (req, res) => {
   try {
-    res.json(await FloodHotspot.find().lean());
+    res.json(await AdminFloodHotspot.find().lean());
   } catch (error) {
     res.status(500).json({ message: 'Server error fetching flood hotspots' });
   }

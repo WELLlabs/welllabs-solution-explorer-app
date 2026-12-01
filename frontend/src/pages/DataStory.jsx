@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import valleysGeoJson from '@/data/valleys.json';
+import { useMapLayer } from '@/utils/mapLayers';
 
 // --- STORY STEPS EXACTLY MATCHING THE VERCEL REFERENCE STYLE ---
 const STORY_STEPS = [
@@ -99,6 +99,8 @@ const NOTABLE_BGG = [
 const DataStory = () => {
   const navigate = useNavigate();
   const [activeStepIndex, setActiveStepIndex] = useState(0);
+  // Valley outlines from the `valleys` layer in the database
+  const valleysGeoJson = useMapLayer('valleys');
 
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
@@ -144,25 +146,6 @@ const DataStory = () => {
     const markersGroup = L.layerGroup().addTo(map);
     markersLayerRef.current = markersGroup;
 
-    // Load Valleys GeoJSON (crisp glowing white & cyan boundary vectors)
-    if (valleysGeoJson) {
-      try {
-        const vLayer = L.geoJSON(valleysGeoJson, {
-          style: {
-            color: '#ffffff',
-            weight: 2,
-            opacity: 0.9,
-            fillColor: '#3669A9',
-            fillOpacity: 0.08,
-            dashArray: '4, 4',
-          },
-        }).addTo(map);
-        valleysLayerRef.current = vLayer;
-      } catch (err) {
-        console.warn('Valleys render error:', err);
-      }
-    }
-
     mapRef.current = map;
 
     // Invalidate size once mounted to ensure full edge-to-edge coverage
@@ -185,6 +168,31 @@ const DataStory = () => {
       }
     };
   }, []);
+
+  // Valleys arrive from the API after the map is created
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !valleysGeoJson || valleysLayerRef.current) return;
+    // Load Valleys GeoJSON (crisp glowing white & cyan boundary vectors)
+    if (valleysGeoJson) {
+      try {
+        const vLayer = L.geoJSON(valleysGeoJson, {
+          style: {
+            color: '#ffffff',
+            weight: 2,
+            opacity: 0.9,
+            fillColor: '#3669A9',
+            fillOpacity: 0.08,
+            dashArray: '4, 4',
+          },
+        }).addTo(map);
+        valleysLayerRef.current = vLayer;
+      } catch (err) {
+        console.warn('Valleys render error:', err);
+      }
+    }
+
+  }, [valleysGeoJson]);
 
   // -------------------------------------------------------------------------
   // 2. MAP UPDATE ON ACTIVE STEP CHANGE (Camera glide & vector overlay states)
@@ -309,7 +317,7 @@ const DataStory = () => {
         });
       }
     }
-  }, [activeStepIndex]);
+  }, [activeStepIndex, valleysGeoJson]);
 
   // -------------------------------------------------------------------------
   // 3. WINDOW SCROLL LISTENER (The entire window scrolls naturally)

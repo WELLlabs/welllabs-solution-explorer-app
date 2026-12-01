@@ -372,3 +372,25 @@ export const getProjectColor = (status, tags) => {
 export const getWellColor = (wellType) => {
   return "#a855f7"; // Violet/purple color matching wells checkbox
 };
+
+// Resolves downstream flood hotspot name from project attributes or watershed
+export const getProjectHotspotName = (project) => {
+  if (!project) return "the local flood hotspot";
+  if (project.hotspotName) return project.hotspotName;
+  if (project._raw?.hotspotName) return project._raw.hotspotName;
+
+  const ws = project.watershed || project._raw?.watershed || "";
+  if (ws) {
+    const match = ws.match(/[-–—:]\s*([^,–—]+?)(?:\s+flood\s+hotspot|\s+hotspot)?$/i);
+    if (match && match[1]) {
+      const raw = match[1].trim();
+      return raw
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(" ");
+    }
+    return ws.replace(/micro\s+watershed/i, "").trim();
+  }
+  return "the priority flood hotspot";
+};
+

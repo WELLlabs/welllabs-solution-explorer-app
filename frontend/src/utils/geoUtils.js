@@ -1,4 +1,4 @@
-import gbaCorporationsGeo from "@/data/gba_corporations.json";
+import { getLoadedLayer } from "@/utils/mapLayers";
 
 // Utility helper to parse a CSV text string into an array of objects, handling quoted values correctly
 export const parseCSV = (csvText) => {
@@ -144,10 +144,13 @@ export const isPointInOrOnGeometry = (lat, lng, geometry, toleranceMeters = 100)
   return ringsOf(geometry).some((ring) => metersToRing(lat, lng, ring) <= toleranceMeters);
 };
 
-// Helper to get corporation name ('East' | 'West' | 'North' | 'South' | 'Central') for a given lat, lng
+// Helper to get corporation name ('East' | 'West' | 'North' | 'South' | 'Central') for a given lat, lng.
+// Uses the gba_corporations layer once it has loaded (fetchLayer("gba_corporations")),
+// and the zone-name heuristic below until then.
 export const getCorporationForPoint = (lat, lng, fallbackZone = "") => {
   if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) return "Central";
 
+  const gbaCorporationsGeo = getLoadedLayer("gba_corporations");
   if (gbaCorporationsGeo && gbaCorporationsGeo.features) {
     for (const feat of gbaCorporationsGeo.features) {
       if (isPointInGeometry(lat, lng, feat.geometry)) {

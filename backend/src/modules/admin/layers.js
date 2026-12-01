@@ -2,7 +2,7 @@ const Project = require('../../models/Project');
 const Well = require('../../models/Well');
 const SiteProject = require('../../models/SiteProject');
 const Intervention = require('../../models/Intervention');
-const FloodHotspot = require('../../models/FloodHotspot');
+const AdminFloodHotspot = require('../../models/AdminFloodHotspot');
 const Funding = require('../../models/Funding');
 
 const LAT = { key: 'latitude', label: 'Latitude', type: 'number', required: true, aliases: ['lat', 'y'] };
@@ -123,8 +123,8 @@ const LAYERS = {
   },
   flood_hotspots: {
     label: 'Flooding hotspots',
-    description: 'Points in the "Flooding Hotspots" layer, shown together with the built-in hotspots.',
-    model: FloodHotspot,
+    description: 'Admin-added points for the "Flooding Hotspots" layer (saved in admin_flood_hotspots), shown together with the built-in hotspots.',
+    model: AdminFloodHotspot,
     geoField: 'geo',
     uniqueKey: 'hotspotId',
     fields: [

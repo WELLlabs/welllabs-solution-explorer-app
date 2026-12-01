@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
 
 /**
- * Flood hotspots added from the admin panel. They are shown on the map
- * together with the built-in hotspots in frontend/src/data/flood_points.json.
+ * Flood hotspots added by an admin (Admin → Data layers → Flooding hotspots).
+ * Stored in the `admin_flood_hotspots` collection, separate from the seeded
+ * `flood_hotspots` collection. The map shows both together.
  */
-const floodHotspotSchema = new mongoose.Schema({
+const adminFloodHotspotSchema = new mongoose.Schema({
   hotspotId: { type: String, required: true, unique: true },
   location: { type: String, required: true },
   zone: { type: String, default: '' },
@@ -19,4 +20,4 @@ const floodHotspotSchema = new mongoose.Schema({
   },
 }, { timestamps: true });
 
-module.exports = mongoose.model('FloodHotspot', floodHotspotSchema);
+module.exports = mongoose.model('AdminFloodHotspot', adminFloodHotspotSchema, 'admin_flood_hotspots');

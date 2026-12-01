@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const compression = require('compression');
 const { corsOptions } = require('./config/cors');
 
 const app = express();
@@ -11,6 +12,8 @@ app.set('trust proxy', 1);
 
 // Middleware
 app.use(cors(corsOptions));
+// gzip responses: map layers are several MB of JSON
+app.use(compression());
 app.use(cookieParser());
 // Larger limit so admins can bulk import CSV / GeoJSON data layers
 app.use(express.json({ limit: '10mb' }));
@@ -23,6 +26,7 @@ app.get('/api/flood-hotspots', require('./modules/admin/admin.controller').getFl
 app.use('/api/analytics', require('./modules/analytics/analytics.routes'));
 app.use('/api/sites', require('./modules/sites/sites.routes'));
 app.use('/api/project-submissions', require('./modules/projectSubmissions/projectSubmission.routes'));
+app.use('/api/layers', require('./modules/layers/layers.routes'));
 app.use('/api/design-calculator', require('./modules/designCalculator/designCalculator.routes'));
 
 // Basic Route

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import wardsList from "@/data/wards_list.json";
+import { useMapLayer } from "@/utils/mapLayers";
 
 const CORPORATIONS = ["North", "South", "East", "West", "Central"];
 
@@ -17,6 +17,20 @@ const FundAProjectModal = ({
   currentFilters = {},
   searchLayerItems = [],
 }) => {
+  // Ward list built from the `gba_wards` layer in the database
+  const wardsGeo = useMapLayer("gba_wards");
+  const wardsList = useMemo(
+    () =>
+      (wardsGeo?.features || [])
+        .map(({ properties: p = {} }) => ({
+          id: String(p.wardId ?? ""),
+          name: p.wardName || "",
+          ac: p.ac || "",
+          corp: p.corporation || "",
+        }))
+        .sort((a, b) => Number(a.id) - Number(b.id) || a.corp.localeCompare(b.corp)),
+    [wardsGeo],
+  );
   // Initialize selected area (Ward, Corporation, or All)
   const [selectedArea, setSelectedArea] = useState(() => {
     if (currentFilters.selectedArea) {
@@ -124,7 +138,7 @@ const FundAProjectModal = ({
       showAllBengaluru,
       hasMatches: showAllBengaluru || matchedCorps.length > 0 || matchedWards.length > 0 || (!query && activeAreaTab !== "wards"),
     };
-  }, [areaSearchQuery, activeAreaTab]);
+  }, [areaSearchQuery, activeAreaTab, wardsList]);
 
   if (!isOpen || typeof document === "undefined") return null;
 

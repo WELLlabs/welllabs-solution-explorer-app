@@ -26,6 +26,8 @@ function App() {
             <Route path="/data-story" element={<DataStory />} />
             <Route path="/privacy-policy" element={<LegalPage kind="privacy" />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />
+            <Route path="/tour" element={<Dashboard />} />
+            <Route path="/dashboard/tour" element={<Dashboard />} />
             <Route path="/:activeTab?" element={<Dashboard />} />
           </Routes>
         </AuthProvider>

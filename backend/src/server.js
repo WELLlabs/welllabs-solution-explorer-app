@@ -2,12 +2,16 @@ require('dotenv').config();
 const app = require('./app');
 const connectDB = require('./config/db');
 const migratePendingUsers = require('./utils/migratePendingUsers');
+const logLayerCounts = require('./modules/layers/logLayerCounts');
 
 const PORT = process.env.PORT || 5001;
 
 // Connect to Database
 connectDB().then((conn) => {
-  if (conn) migratePendingUsers();
+  if (conn) {
+    migratePendingUsers();
+    logLayerCounts();
+  }
 });
 
 // Start HTTP Server

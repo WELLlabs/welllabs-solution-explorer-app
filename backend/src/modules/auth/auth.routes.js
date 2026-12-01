@@ -16,6 +16,7 @@ const {
   deleteUser,
   getMe,
   logout,
+  markTourCompleted,
 } = require('./auth.controller');
 const { protect, admin } = require('../../middleware/authMiddleware');
 
@@ -80,6 +81,11 @@ router.get('/me', protect, (req, res) => {
 router.post('/logout', (req, res) => {
   console.log('🚪 Logout request');
   logout(req, res);
+});
+
+router.post('/tour-completed', protect, (req, res) => {
+  console.log('🚩 Tour completed request for user', req.user?.email);
+  markTourCompleted(req, res);
 });
 
 // Admin Routes

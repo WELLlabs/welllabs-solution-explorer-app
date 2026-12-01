@@ -1,10 +1,11 @@
 import ThreeDWalkthrough from "./ThreeDWalkthrough";
+import { getProjectHotspotName } from "@/utils/projectHelpers";
 
 const ItemDetailsPane = ({ selectedItem, setSelectedItem }) => {
   if (!selectedItem) return null;
 
   return (
-    <div className="min-h-[280px] xl:flex-1 xl:h-0 overflow-y-auto bg-white border border-[#C8D7BC]/80 rounded-[20px] p-4 sm:p-6 shadow-sm custom-scrollbar animate-[fadeIn_0.25s_ease-out]">
+    <div data-tour="funding-panel" className="min-h-[280px] xl:flex-1 xl:h-0 overflow-y-auto bg-white border border-[#C8D7BC]/80 rounded-[20px] p-4 sm:p-6 shadow-sm custom-scrollbar animate-[fadeIn_0.25s_ease-out]">
       <div className="flex flex-col gap-5">
         {selectedItem.isCorporation ? (
           <>
@@ -307,6 +308,30 @@ const ItemDetailsPane = ({ selectedItem, setSelectedItem }) => {
                     </div>
                   </div>
                 )}
+
+              {/* Why this project matters */}
+              <div className="rounded-xl border border-[#C8D7BC] bg-[#f7faf4] p-4 text-left shadow-xs mt-1">
+                <div className="flex items-center gap-1.5 mb-2">
+                  <span className="text-sm">🌊</span>
+                  <h4 className="text-xs font-bold text-[#1F2A24] m-0">
+                    Why this project matters
+                  </h4>
+                </div>
+                <div className="space-y-2 text-[11px] leading-relaxed text-[#4A4237]">
+                  <p className="m-0">
+                    This project <strong className="text-[#1F2A24] font-semibold">{selectedItem.name}</strong> is located within a priority catchment contributing to flooding at{" "}
+                    <strong className="text-[#1F2A24] font-bold underline decoration-[#347745]/40 underline-offset-2">
+                      {getProjectHotspotName(selectedItem)}
+                    </strong>. The proposed intervention will improve the site's capacity to capture, store and infiltrate stormwater, while also creating an opportunity to manage runoff from adjoining areas.
+                  </p>
+                  <p className="m-0">
+                    Although <strong className="text-[#1F2A24] font-semibold">{selectedItem.name}</strong> alone will not resolve flooding across the entire catchment, it will deliver measurable stormwater management benefits at the site and contribute to reducing runoff and moderating peak flows within the wider drainage system.
+                  </p>
+                  <p className="m-0">
+                    The project forms part of a larger set of identified interventions required to improve the catchment's overall capacity to manage stormwater. Funding <strong className="text-[#1F2A24] font-semibold">{selectedItem.name}</strong> is therefore an opportunity to deliver a tangible local improvement while contributing to a broader urban flood-resilience strategy.
+                  </p>
+                </div>
+              </div>
             </div>
           </>
         ) : selectedItem.projName !== undefined ? (

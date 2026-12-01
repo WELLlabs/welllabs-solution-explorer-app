@@ -94,6 +94,22 @@ fi
 
 set -a; source "${SHARED_ENV}"; set +a
 
+# ── STEP 4a: Seed map layers into this server's database ─────
+# Uses this server's MONGO_URI (just loaded). Replaces each layer table as a
+# whole, so it is safe on every deploy. Runs before the swap: on failure the
+# live services are untouched.
+echo "[deploy] Seeding map layers..."
+SEED_LOG="/opt/welllabs/logs/seed-${TIMESTAMP}.log"
+if ! node scripts/seedLayers.js > "${SEED_LOG}" 2>&1; then
+  echo "[deploy] ABORTED — seeding map layers failed, live services untouched"
+  tail -n 50 "${SEED_LOG}" 2>/dev/null || true
+  rm -rf "${BACKEND_REL}" "${FRONTEND_REL}" 2>/dev/null || true
+  exit 1
+fi
+# Print the per-layer counts into the deploy log so it can be checked there
+grep -E "Connected to database|✓|Done\.|!" "${SEED_LOG}" | sed 's/^/[deploy][seed] /' || true
+echo "[deploy] Map layers seeded (full log: ${SEED_LOG})"
+
 # FIX [VUL-7]: Quote ${BACKEND_TEST_PORT} in the node command.
 # Without quotes, a variable containing spaces or special chars breaks the command.
 PORT="${BACKEND_TEST_PORT}" node server.js >> /opt/welllabs/logs/backend-test.log 2>&1 &

@@ -3,7 +3,7 @@ import React from 'react';
 /**
  * AuthBackground
  * A "watershed" backdrop for Login / Register:
- *  - tea-green sky with a soft Tuscan-sun glow
+ *  - the same sage page colour and dot grid as the home page
  *  - slow-breathing topographic contour lines (lake / terrain feel)
  *  - rain ripples spreading across the surface (the memorable moment)
  *  - three layered river waves drifting at different speeds
@@ -24,10 +24,11 @@ const wavePath = (base, amp, seg = 720, segments = 4, height = 400) => {
   return `${d} V ${height} H0 Z`;
 };
 
+// Low, light waves in palette tints (tea green → turf → ocean) so they read as water, not grey
 const WAVES = [
-  { path: wavePath(120, 38, 720), fill: '#6D9EC9', opacity: 0.22, cls: 'ab-wave-slow', h: '38vh' },
-  { path: wavePath(150, 30, 960), fill: '#347745', opacity: 0.14, cls: 'ab-wave-rev', h: '32vh' },
-  { path: wavePath(190, 24, 720), fill: '#3669A9', opacity: 0.2, cls: 'ab-wave-fast', h: '26vh' },
+  { path: wavePath(120, 38, 720), fill: '#dfebd5', opacity: 0.7, cls: 'ab-wave-slow', h: '30vh' },
+  { path: wavePath(150, 30, 960), fill: '#347745', opacity: 0.1, cls: 'ab-wave-rev', h: '24vh' },
+  { path: wavePath(190, 24, 720), fill: '#3669A9', opacity: 0.12, cls: 'ab-wave-fast', h: '18vh' },
 ];
 
 // Rain ripples: position (%) + start delay (s) + size (px)
@@ -47,17 +48,17 @@ const AuthBackground = () => (
       .ab-root {
         position: absolute; inset: 0; z-index: 0;
         overflow: hidden; pointer-events: none;
-        background: linear-gradient(180deg, #dfebd5 0%, #eef4e8 55%, #f8faf6 100%);
+        background: #c9d8bd; /* home page sage */
       }
 
-      /* Sun glow */
-      .ab-sun {
-        position: absolute; top: -140px; right: -100px;
-        width: 520px; height: 520px; border-radius: 50%;
-        background: radial-gradient(circle, rgba(242,194,48,.38) 0%, rgba(242,194,48,.12) 45%, transparent 70%);
-        animation: ab-sun 9s ease-in-out infinite;
+      /* Dot grid, as on the home page */
+      .ab-dots {
+        position: absolute; inset: 0;
+        background-image: radial-gradient(rgba(52,119,69,.22) 1px, transparent 1.3px);
+        background-size: 26px 26px;
+        -webkit-mask-image: radial-gradient(ellipse at 50% 40%, transparent 22%, #000 70%);
+                mask-image: radial-gradient(ellipse at 50% 40%, transparent 22%, #000 70%);
       }
-      @keyframes ab-sun { 0%,100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.1); opacity: 1; } }
 
       /* Contours */
       .ab-contours { position: absolute; }
@@ -105,7 +106,7 @@ const AuthBackground = () => (
       }
     `}</style>
 
-    <div className="ab-sun" />
+    <div className="ab-dots" />
 
     {/* Topographic contours */}
     <div className="ab-contours ab-contours-a">

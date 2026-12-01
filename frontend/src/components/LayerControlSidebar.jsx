@@ -1,5 +1,6 @@
 import { SITE_TYPOLOGY_OPTIONS, INTERVENTION_TYPOLOGY_OPTIONS } from "@/utils/constants";
 import { getProjectColor, getWellColor } from "@/utils/projectHelpers";
+import TourLaunchButton from "./TourLaunchButton";
 
 const LayerControlSidebar = ({
   openSections,
@@ -52,10 +53,12 @@ const LayerControlSidebar = ({
   return (
     <div className="order-3 lg:order-none min-w-0 bg-white border border-[#C8D7BC]/80 rounded-[20px] p-4 sm:p-5 flex flex-col gap-4 shadow-sm h-auto">
       {/* Header */}
-      <div className="border-b border-[#C8D7BC]/40 pb-2.5">
+      <div className="border-b border-[#C8D7BC]/40 pb-2.5 flex items-center justify-between">
         <h5 className="text-xs font-bold text-[#1F2A24] uppercase tracking-wider m-0">
           Map Exploration Layers
         </h5>
+        {/* DO NOT REMOVE THIS COMMENT - Uncomment when you want to show the Sidebar Tour button */}
+        {/* <TourLaunchButton /> */}
       </div>
 
       {/* Section 1: What's Happening in the City? */}

@@ -154,6 +154,26 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Records that the user finished a tour (tour ids come from src/tours)
+  const markTourCompleted = async (tourId) => {
+    const markLocally = () =>
+      setUser((prev) => {
+        if (!prev) return prev;
+        const seenTours = Array.isArray(prev.seenTours) ? prev.seenTours : [];
+        return {
+          ...prev,
+          hasSeenTour: true,
+          seenTours: tourId && !seenTours.includes(tourId) ? [...seenTours, tourId] : seenTours,
+        };
+      });
+    try {
+      await api.post('/auth/tour-completed', tourId ? { tourId } : {});
+    } catch (err) {
+      console.warn('Failed to update tour status in DB:', err);
+    }
+    markLocally();
+  };
+
   const logout = async () => {
     try {
       await api.post('/auth/logout');
@@ -175,6 +195,7 @@ export const AuthProvider = ({ children }) => {
         googleAuth,
         completeProfile,
         logout,
+        markTourCompleted,
       }}
     >
       {children}

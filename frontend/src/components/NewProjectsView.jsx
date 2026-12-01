@@ -3,16 +3,22 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import api from '@/utils/api';
 import { AuthContext } from '@/context/AuthContext';
-import fallbackSites from '@/data/fallbackSites.json';
 import { getProjectImage } from '@/data/projectImages';
 import { downloadFundingPdf } from '@/utils/fundingPdf';
 import { PROJECT_STAGES, statusForProject } from '@/data/projectStages';
+import { getProjectHotspotName } from '@/utils/projectHelpers';
 import ComingSoon from './ComingSoon';
 
 /* ============ helpers ============ */
 export const cr = v => '₹' + (v / 100).toFixed(2) + ' Cr';
 export const lk = v => '₹' + (v % 1 === 0 ? v.toFixed(0) : v.toFixed(2)) + ' L';
 export const rs = v => v >= 100 ? cr(v) : lk(v);
+export const formatPct = (ratio) => {
+  if (!ratio || ratio <= 0) return '0';
+  const pct = ratio * 100;
+  if (pct < 1 && pct > 0) return pct.toFixed(1);
+  return pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1);
+};
 export const parseCostNum = val => {
   if (typeof val === 'number') return val;
   if (!val) return 0;
@@ -392,6 +398,7 @@ export function normaliseProject(site) {
     alts:       ['fol', 'biome'],
     funders:    [],
     assets,
+    watershed:  site.watershed || '',
     image_url:  getProjectImage(site),
     images:     site.images || [],
     // pass through raw fields for the overview tab
@@ -728,16 +735,12 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
     api.get('/sites')
       .then(res => {
         const data = res.data;
-        if (Array.isArray(data) && data.length > 0) {
-          setRawSites(data);
-        } else {
-          setRawSites(fallbackSites);
-        }
+        setRawSites(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch(err => {
-        console.error('Failed to fetch sites from API, using fallback:', err);
-        setRawSites(fallbackSites);
+        console.error('Failed to fetch sites from API:', err);
+        setFetchErr('Could not load projects. Please try again later.');
         setLoading(false);
       });
   }, []);
@@ -1144,7 +1147,9 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
         });
         return;
       }
-      const allocated = allocateAcrossProjects(selectedRail, customAmount);
+      const scopeNeeded = Math.max(0, selectedRail.reduce((sum, pr) => sum + (pr.total || 0), 0) - selectedRail.reduce((sum, pr) => sum + (pr.committed || 0), 0));
+      const effectiveAmount = Math.min(customAmount, scopeNeeded);
+      const allocated = allocateAcrossProjects(selectedRail, effectiveAmount);
       downloadFundingPdf({
         filename,
         heading: "Funding commitment",
@@ -1163,7 +1168,7 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
             rs(subtotal),
           );
         }).filter(Boolean),
-        totalAmount: rs(customAmount),
+        totalAmount: rs(effectiveAmount),
       });
       return;
     }
@@ -1190,7 +1195,9 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
       return;
     }
 
-    let remaining = customAmount;
+    const needed = Math.max(0, (p.total || 0) - (p.committed || 0));
+    const effectiveAmount = Math.min(customAmount, needed);
+    let remaining = effectiveAmount;
     const allocated = [];
     unfunded.forEach((idx) => {
       if (remaining <= 0) return;
@@ -1208,8 +1215,8 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
       filename,
       heading: 'Funding commitment',
       meta: [`Project: ${p.name}`, 'Custom CSR amount'],
-      projects: [commitmentProject(p, allocated, rs(customAmount))],
-      totalAmount: rs(customAmount),
+      projects: [commitmentProject(p, allocated, rs(effectiveAmount))],
+      totalAmount: rs(effectiveAmount),
     });
   };
 
@@ -1285,6 +1292,24 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                       {figures.sub && (
                         <p className="text-sm text-[#6E6455] leading-relaxed m-0 mt-1">{figures.sub}</p>
                       )}
+                      <div className="mt-3.5 pt-3 border-t border-[#C8D7BC]/60 rounded-xl bg-[#f7faf4] p-3.5 text-xs leading-relaxed text-[#4A4237]">
+                        <div className="font-bold text-[#1F2A24] mb-1.5 flex items-center gap-1.5 text-xs">
+                          <span>🌊</span>
+                          <span>Why this project matters</span>
+                        </div>
+                        <p className="m-0 mb-2">
+                          This project (<strong className="text-[#1F2A24] font-semibold">{project.name}</strong>) is located within a priority catchment contributing to flooding at{" "}
+                          <strong className="text-[#1F2A24] font-bold underline decoration-[#347745]/40 underline-offset-2">
+                            {getProjectHotspotName(project)}
+                          </strong>. The proposed intervention will improve the site's capacity to capture, store and infiltrate stormwater, while also creating an opportunity to manage runoff from adjoining areas.
+                        </p>
+                        <p className="m-0 mb-2">
+                          Although <strong className="text-[#1F2A24] font-semibold">{project.name}</strong> alone will not resolve flooding across the entire catchment, it will deliver measurable stormwater management benefits at the site and contribute to reducing runoff and moderating peak flows within the wider drainage system.
+                        </p>
+                        <p className="m-0">
+                          The project forms part of a larger set of identified interventions required to improve the catchment's overall capacity to manage stormwater. Funding <strong className="text-[#1F2A24] font-semibold">{project.name}</strong> is therefore an opportunity to deliver a tangible local improvement while contributing to a broader urban flood-resilience strategy.
+                        </p>
+                      </div>
                     </article>
                   );
                 })}
@@ -1337,6 +1362,30 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                 <div style={{ fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--ink-2)', marginTop: '8px' }}>
                   <b style={{ color: 'var(--ink)' }}>{rs(p.committed)}</b> committed · <b style={{ color: 'var(--ink)' }}>{rs(p.total - p.committed)}</b> still needed
                 </div>
+              </div>
+            </div>
+
+            {/* Why this project matters */}
+            <div className="mt-8 rounded-2xl border border-[#C8D7BC] bg-[#f7faf4] p-5 sm:p-6 text-left shadow-xs">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-base">🌊</span>
+                <h4 className="text-sm sm:text-base font-bold text-[#1F2A24] m-0">
+                  Why this project matters
+                </h4>
+              </div>
+              <div className="space-y-3 text-xs sm:text-[13px] leading-relaxed text-[#4A4237]">
+                <p className="m-0">
+                  This project (<strong className="text-[#1F2A24] font-semibold">{p.name}</strong>) is located within a priority catchment contributing to flooding at{" "}
+                  <strong className="text-[#1F2A24] font-bold underline decoration-[#347745]/40 underline-offset-2">
+                    {getProjectHotspotName(p)}
+                  </strong>. The proposed intervention will improve the site's capacity to capture, store and infiltrate stormwater, while also creating an opportunity to manage runoff from adjoining areas.
+                </p>
+                <p className="m-0">
+                  Although <strong className="text-[#1F2A24] font-semibold">{p.name}</strong> alone will not resolve flooding across the entire catchment, it will deliver measurable stormwater management benefits at the site and contribute to reducing runoff and moderating peak flows within the wider drainage system.
+                </p>
+                <p className="m-0">
+                  The project forms part of a larger set of identified interventions required to improve the catchment's overall capacity to manage stormwater. Funding <strong className="text-[#1F2A24] font-semibold">{p.name}</strong> is therefore an opportunity to deliver a tangible local improvement while contributing to a broader urban flood-resilience strategy.
+                </p>
               </div>
             </div>
             <div className="flex gap-3 flex-wrap justify-end mt-6">
@@ -1661,11 +1710,14 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
           const scopeTotal = selectedRail.reduce((sum, project) => sum + (project.total || 0), 0);
           const scopeCommitted = selectedRail.reduce((sum, project) => sum + (project.committed || 0), 0);
           const scopeNeeded = Math.max(0, scopeTotal - scopeCommitted);
+          const isOverBudget = fundingMode === "custom" && customAmount > scopeNeeded;
+          const effectiveCustom = Math.min(customAmount, scopeNeeded);
           const picksSum = selectedAssetEntries.reduce((sum, entry) => sum + (openCost(entry.asset) || 0), 0);
           const currentFundedPct = scopeTotal > 0 ? scopeCommitted / scopeTotal : 0;
-          const addedFundedPct = (fundingMode === "assets" ? picksSum : customAmount) / (scopeTotal || 1);
+          const addedFundedPct = (fundingMode === "assets" ? picksSum : effectiveCustom) / (scopeTotal || 1);
+          const totalFundedPct = Math.min(1, currentFundedPct + addedFundedPct);
           const customAllocated = fundingMode === "custom" && customAmount > 0
-            ? allocateAcrossProjects(selectedRail, customAmount)
+            ? allocateAcrossProjects(selectedRail, effectiveCustom)
             : [];
           const allFunders = selectedRail.flatMap((project) =>
             project.funders.map((funder) => ({ ...funder, projectName: project.name }))
@@ -1675,7 +1727,18 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                 <div className="w-full max-w-[150px] h-[210px] md:max-w-[200px] md:h-[300px] rounded-2xl overflow-hidden border border-[#C8D7BC] mx-auto shrink-0">{renderTank(currentFundedPct, addedFundedPct)}</div>
                 <div style={{ fontFamily: "var(--mono)", fontSize: "11px", color: "var(--ink-2)", marginTop: "8px", textAlign: "center" }}>
-                  <b>{Math.round(currentFundedPct * 100)}%</b> committed
+                  <div>
+                    <b className="text-[var(--ink)] font-bold text-sm">{formatPct(totalFundedPct)}%</b>
+                    <span className="ml-1 text-[var(--ink-2)]">funded (projected)</span>
+                  </div>
+                  <div className="mt-1 text-[10.5px] text-[#6E6455] leading-tight">
+                    <span>{formatPct(currentFundedPct)}% secured</span>
+                    {addedFundedPct > 0 && (
+                      <span className="text-[#3669A9] font-semibold">
+                        {" "}+ {formatPct(addedFundedPct)}% proposed
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <div>
@@ -1704,7 +1767,14 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                       <span className="font-mono text-[11px] text-[var(--ink-2)]">YOUR SELECTION</span>
                       <div className="flex justify-between items-baseline mt-1">
                         <strong className="text-xl">{selectedAssetEntries.length} assets selected</strong>
-                        <strong className="font-mono text-lg text-[var(--teal)]"><AnimatedNumber value={picksSum} format={rs} /></strong>
+                        <div className="text-right">
+                          <strong className="font-mono text-lg text-[var(--teal)] block"><AnimatedNumber value={picksSum} format={rs} /></strong>
+                          {scopeTotal > 0 && picksSum > 0 && (
+                            <span className="font-mono text-[11px] text-[#3669A9] font-semibold">
+                              Covers {formatPct(picksSum / scopeTotal)}% of total cost
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="mt-3 flex flex-col gap-2">
                         {selectedRail.map((project) => {
@@ -1727,14 +1797,19 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                     <div className="flex gap-3 flex-wrap justify-end mt-6">
                       <button
                         className="px-5 py-2.5 rounded-lg text-xs md:text-sm font-semibold transition-all duration-150 cursor-pointer bg-[#3669A9] hover:bg-[#347745] text-white shadow-sm"
-                        onClick={() => setActiveTab("agency")}
+                        onClick={() => {
+                          if (fundingMode === "custom" && customAmount > scopeNeeded) {
+                            setCustomAmount(scopeNeeded);
+                          }
+                          setActiveTab("agency");
+                        }}
                       >Find consultant →</button>
                     </div>
                   </div>
                 ) : (
                   <div>
                     <p className="text-sm text-[var(--ink-2)] mb-3">Enter a CSR amount. It is applied across the selected projects, one unfunded asset after another.</p>
-                    <div className="flex items-center gap-2.5 bg-white border border-[#C8D7BC] px-3 py-2.5 rounded-xl">
+                    <div className={`flex items-center gap-2.5 bg-white border ${isOverBudget ? "border-amber-500 ring-2 ring-amber-200" : "border-[#C8D7BC]"} px-3 py-2.5 rounded-xl transition-all`}>
                       <span className="font-mono text-[var(--ink-2)]">₹</span>
                       <input
                         type="number"
@@ -1742,11 +1817,43 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                         max={scopeNeeded}
                         value={customAmount || ""}
                         onChange={(e) => setCustomAmount(parseFloat(e.target.value) || 0)}
+                        onBlur={() => {
+                          if (customAmount > scopeNeeded) {
+                            setCustomAmount(scopeNeeded);
+                          }
+                        }}
                         placeholder="Enter amount in Lakhs"
                         className="border-none outline-none w-full text-base font-bold"
                       />
                       <span className="font-mono text-[var(--ink-2)]">Lakhs</span>
                     </div>
+                    {isOverBudget ? (
+                      <div className="mt-2 text-xs bg-[#fef9ec] border border-[#f5d990] text-[#784d0b] px-3.5 py-2.5 rounded-xl flex items-center justify-between flex-wrap gap-2 animate-[fadeIn_0.2s_ease-out]">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm">💡</span>
+                          <span>
+                            Only <b>{rs(scopeNeeded)}</b> is needed to completely fund these projects.
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCustomAmount(scopeNeeded)}
+                          className="px-3 py-1.5 rounded-lg bg-[#fae8b4] hover:bg-[#f6df9c] text-[#5c3800] font-bold text-xs transition cursor-pointer"
+                        >
+                          Use {rs(scopeNeeded)}
+                        </button>
+                      </div>
+                    ) : customAmount > 0 ? (
+                      <div className="mt-2 text-xs text-[#3669A9] flex items-center justify-between flex-wrap gap-1 bg-[#f0f6fc] border border-[#d0e2ff] px-3 py-2 rounded-lg">
+                        <span>Proposed commitment: <b>{rs(customAmount)}</b></span>
+                        <span>
+                          Covers <b>{formatPct(customAmount / (scopeTotal || 1))}%</b> of total cost
+                          {scopeNeeded > 0 && (
+                            <span className="text-[#6E6455] font-normal"> ({formatPct(customAmount / scopeNeeded)}% of still needed)</span>
+                          )}
+                        </span>
+                      </div>
+                    ) : null}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                       <div>
                         <div className="font-mono text-[10.5px] uppercase tracking-widest text-[var(--ink-2)] mb-3">Your custom allocation</div>
@@ -1780,7 +1887,12 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                     <div className="flex gap-3 flex-wrap justify-end mt-6">
                       <button
                         className="px-5 py-2.5 rounded-lg text-xs md:text-sm font-semibold transition-all duration-150 cursor-pointer bg-[#3669A9] hover:bg-[#347745] text-white shadow-sm"
-                        onClick={() => setActiveTab("agency")}
+                        onClick={() => {
+                          if (fundingMode === "custom" && customAmount > scopeNeeded) {
+                            setCustomAmount(scopeNeeded);
+                          }
+                          setActiveTab("agency");
+                        }}
                       >Find consultant →</button>
                     </div>
                   </div>
@@ -1790,13 +1902,16 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
           );
         }
         const needed = p.total - p.committed;
+        const isOverBudget = fundingMode === "custom" && customAmount > needed;
+        const effectiveCustom = Math.min(customAmount, needed);
         const currentFundedPct = p.committedPct;
         const picksSum = [...selectedPicks].reduce((s, idx) => s + openCost(p.assets[idx]), 0);
-        const addedFundedPct = (fundingMode === 'assets' ? picksSum : customAmount) / p.total;
+        const addedFundedPct = (fundingMode === 'assets' ? picksSum : effectiveCustom) / (p.total || 1);
+        const totalFundedPct = Math.min(1, currentFundedPct + addedFundedPct);
         const tankSVG = renderTank(currentFundedPct, addedFundedPct);
 
         let customAllocated = [];
-        let tempCost = customAmount;
+        let tempCost = effectiveCustom;
         if (fundingMode === 'custom' && customAmount > 0) {
           for (let idx of unfunded) {
             const asset = p.assets[idx];
@@ -1818,7 +1933,18 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div className="w-full max-w-[150px] h-[210px] md:max-w-[200px] md:h-[300px] rounded-2xl overflow-hidden border border-[#C8D7BC] mx-auto shrink-0">{tankSVG}</div>
               <div style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--ink-2)', marginTop: '8px', textAlign: 'center' }}>
-                <b>{Math.round(currentFundedPct * 100)}%</b> committed {fundingMode === 'assets' && picksSum > 0 ? <span>+ <b>{Math.round(addedFundedPct * 100)}%</b> selected</span> : ''}
+                <div>
+                  <b className="text-[var(--ink)] font-bold text-sm">{formatPct(totalFundedPct)}%</b>
+                  <span className="ml-1 text-[var(--ink-2)]">funded (projected)</span>
+                </div>
+                <div className="mt-1 text-[10.5px] text-[#6E6455] leading-tight">
+                  <span>{formatPct(currentFundedPct)}% secured</span>
+                  {addedFundedPct > 0 && (
+                    <span className="text-[#3669A9] font-semibold">
+                      {" "}+ {formatPct(addedFundedPct)}% proposed
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1852,13 +1978,25 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                     <span style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--ink-2)' }}>YOUR SELECTION</span>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '4px' }}>
                       <strong style={{ fontFamily: 'var(--disp)', fontSize: '20px' }}>{selectedPicks.size} assets selected</strong>
-                      <strong style={{ fontFamily: 'var(--mono)', fontSize: '18px', color: 'var(--teal)' }}><AnimatedNumber value={picksSum} format={rs} /></strong>
+                      <div className="text-right">
+                        <strong style={{ fontFamily: 'var(--mono)', fontSize: '18px', color: 'var(--teal)' }}><AnimatedNumber value={picksSum} format={rs} /></strong>
+                        {p.total > 0 && picksSum > 0 && (
+                          <span className="font-mono text-[11px] text-[#3669A9] font-semibold block">
+                            Covers {formatPct(picksSum / p.total)}% of total cost
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex gap-3 flex-wrap justify-end mt-6">
                     <button
                       className="px-5 py-2.5 rounded-lg text-xs md:text-sm font-semibold transition-all duration-150 cursor-pointer bg-[#3669A9] hover:bg-[#347745] text-white shadow-sm"
-                      onClick={() => setActiveTab('agency')}
+                      onClick={() => {
+                        if (fundingMode === 'custom' && customAmount > needed) {
+                          setCustomAmount(needed);
+                        }
+                        setActiveTab('agency');
+                      }}
                     >
                       Find consultant →
                     </button>
@@ -1869,7 +2007,7 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                   <p style={{ fontSize: '14px', color: 'var(--ink-2)', marginBottom: '12px' }}>
                     Enter your desired CSR funding amount. The system will automatically allocate it to the next pending asset in sequence.
                   </p>
-                  <div className="flex items-center gap-2.5 bg-white border border-[#C8D7BC] px-3 py-2.5 rounded-xl">
+                  <div className={`flex items-center gap-2.5 bg-white border ${isOverBudget ? "border-amber-500 ring-2 ring-amber-200" : "border-[#C8D7BC]"} px-3 py-2.5 rounded-xl transition-all`}>
                     <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-2)' }}>₹</span>
                     <input
                       type="number"
@@ -1877,11 +2015,43 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                       max={needed}
                       value={customAmount || ''}
                       onChange={(e) => setCustomAmount(parseFloat(e.target.value) || 0)}
+                      onBlur={() => {
+                        if (customAmount > needed) {
+                          setCustomAmount(needed);
+                        }
+                      }}
                       placeholder="Enter amount in Lakhs"
                       style={{ border: 'none', outline: 'none', width: '100%', fontSize: '16px', fontWeight: 'bold' }}
                     />
                     <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-2)' }}>Lakhs</span>
                   </div>
+                  {isOverBudget ? (
+                    <div className="mt-2 text-xs bg-[#fef9ec] border border-[#f5d990] text-[#784d0b] px-3.5 py-2.5 rounded-xl flex items-center justify-between flex-wrap gap-2 animate-[fadeIn_0.2s_ease-out]">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm">💡</span>
+                        <span>
+                          Only <b>{rs(needed)}</b> is needed to completely fund this project.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCustomAmount(needed)}
+                        className="px-3 py-1.5 rounded-lg bg-[#fae8b4] hover:bg-[#f6df9c] text-[#5c3800] font-bold text-xs transition cursor-pointer"
+                      >
+                        Use {rs(needed)}
+                      </button>
+                    </div>
+                  ) : customAmount > 0 ? (
+                    <div className="mt-2 text-xs text-[#3669A9] flex items-center justify-between flex-wrap gap-1 bg-[#f0f6fc] border border-[#d0e2ff] px-3 py-2 rounded-lg">
+                      <span>Proposed commitment: <b>{rs(customAmount)}</b></span>
+                      <span>
+                        Covers <b>{formatPct(customAmount / (p.total || 1))}%</b> of total cost
+                        {needed > 0 && (
+                          <span className="text-[#6E6455] font-normal"> ({formatPct(customAmount / needed)}% of still needed)</span>
+                        )}
+                      </span>
+                    </div>
+                  ) : null}
 
                   <div style={{ marginTop: '20px' }}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 text-left">
@@ -1934,7 +2104,12 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
                   <div className="flex gap-3 flex-wrap justify-end mt-6">
                     <button
                       className="px-5 py-2.5 rounded-lg text-xs md:text-sm font-semibold transition-all duration-150 cursor-pointer bg-[#3669A9] hover:bg-[#347745] text-white shadow-sm"
-                      onClick={() => setActiveTab('agency')}
+                      onClick={() => {
+                        if (fundingMode === 'custom' && customAmount > needed) {
+                          setCustomAmount(needed);
+                        }
+                        setActiveTab('agency');
+                      }}
                     >
                       Find consultant →
                     </button>
@@ -1970,10 +2145,14 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
             selectionTotal = [...selectedPicks].reduce((sum, idx) => sum + (openCost(p.assets[idx]) || 0), 0);
           }
         } else if (customAmount > 0) {
+          const maxScopeNeeded = showSelectedRail
+            ? Math.max(0, selectedRail.reduce((sum, pr) => sum + (pr.total || 0), 0) - selectedRail.reduce((sum, pr) => sum + (pr.committed || 0), 0))
+            : Math.max(0, (p.total || 0) - (p.committed || 0));
+          const effectiveAmount = Math.min(customAmount, maxScopeNeeded);
           const allocated = showSelectedRail
-            ? allocateAcrossProjects(selectedRail, customAmount)
+            ? allocateAcrossProjects(selectedRail, effectiveAmount)
             : (() => {
-              let remaining = customAmount;
+              let remaining = effectiveAmount;
               const rows = [];
               unfunded.forEach((idx) => {
                 if (remaining <= 0) return;
@@ -1995,7 +2174,7 @@ const NewProjectsView = ({ initialProjectId, projectIds, onBack }) => {
             meta: `${item.projectName}${item.partial ? " · partial" : ""}`,
             amount: rs(item.cost),
           }));
-          selectionTotal = customAmount;
+          selectionTotal = effectiveAmount;
         }
         const canDownload = selectionItems.length > 0;
         const openConsultant = (project, agencyId) => {
