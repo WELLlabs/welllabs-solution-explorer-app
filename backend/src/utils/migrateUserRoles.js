@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const { roleForPersona } = require('../modules/auth/auth.controller');
+const { roleForPersona } = require('./roles');
 
 // Roles that were removed from the schema; users still holding them would fail validation on save
 const REMOVED_ROLES = ['Pending', 'Consultant'];

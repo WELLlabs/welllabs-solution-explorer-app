@@ -89,13 +89,18 @@ async function renameOldAdminHotspots() {
   if (!names.includes('floodhotspots')) return;
   if (names.includes('admin_flood_hotspots')) {
     const oldCount = await db.collection('floodhotspots').countDocuments();
+    const newCount = await db.collection('admin_flood_hotspots').countDocuments();
     if (oldCount === 0) {
       await db.collection('floodhotspots').drop();
       console.log('  ✓ removed empty old collection floodhotspots');
-    } else {
-      console.warn(`  ! both floodhotspots (${oldCount}) and admin_flood_hotspots exist; left both alone, merge them by hand`);
+      return;
     }
-    return;
+    if (newCount > 0) {
+      console.warn(`  ! both floodhotspots (${oldCount}) and admin_flood_hotspots (${newCount}) have data; left both alone, merge them by hand`);
+      return;
+    }
+    // The new backend created an empty admin_flood_hotspots (indexes) before this ran
+    await db.collection('admin_flood_hotspots').drop();
   }
   await db.collection('floodhotspots').rename('admin_flood_hotspots');
   console.log('  ✓ renamed collection floodhotspots → admin_flood_hotspots');

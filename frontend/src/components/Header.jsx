@@ -52,7 +52,7 @@ const Header = ({ user, onLogout }) => {
               Climate Solutions
             </h1>
             <p className="m-0 mt-0.5 text-[10.5px] sm:text-[11.5px] lg:text-[12.5px] font-medium text-ink-muted leading-tight truncate">
-              WELL Labs & Citizen Hydrology Hub
+              WELL Labs
             </p>
           </div>
         </div>
