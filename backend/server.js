@@ -21,7 +21,6 @@
 // 1. CONFIG
 // ════════════════════════════════════════════════════════════════════════════
 
-
 // ── Environment ──────────────────────────────────────────────────────────────
 // Reads backend/.env. Tests set NODE_ENV=test and their own values instead,
 // so they never pick up the real database or email settings.
