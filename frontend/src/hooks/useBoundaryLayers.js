@@ -1,31 +1,14 @@
 import { useEffect } from "react";
 import L from "leaflet";
-import gbaCorporationsGeo from "@/data/gba_corporations.json";
+import { fetchLayer, getLoadedLayer } from "@/utils/mapLayers";
 import { getCorporationForPoint, isPointInGeometry } from "@/utils/geoUtils";
 
 export const useBoundaryLayers = ({
   mapRef,
-  assemblyConst2LayerRef,
-  bengaluruAssemblyLayerRef,
-  karnatakaAssemblyLayerRef,
-  wardsLayerGroupRef,
-  gbaWardsLayerRef,
-  gbaCorporationsLayerRef,
   corpBrowseLayerRef,
-  valleysLayerRef,
-  greenspacesLayerRef,
   floodHazardLayerRef,
   floodingHotspotsLayerRef,
   hotspotMarkersMapRef,
-  wellsRef,
-  projectsRef,
-  showAssemblyConst2,
-  showBengaluruAssembly,
-  showKarnatakaAssembly,
-  showGbaWards,
-  showGbaCorporations,
-  showValleys,
-  showGreenspaces,
   showNewFloodRisk,
   showFloodingHotspots,
   browseByCorporations,
@@ -34,13 +17,6 @@ export const useBoundaryLayers = ({
   selectedHotspotRegions,
   corpProjectCounts,
   corpFloodCounts,
-  setLoadingAssemblyConst2,
-  setLoadingBengaluruAssembly,
-  setLoadingKarnatakaAssembly,
-  setLoadingGbaWards,
-  setLoadingGbaCorporations,
-  setLoadingValleys,
-  setLoadingGreenspaces,
   setLoadingFloodHazard,
   setLoadingFloodingHotspots,
   setSelectedItem,
@@ -68,7 +44,7 @@ export const useBoundaryLayers = ({
         return {
           color: "#b91c1c",
           fillColor: "#ef4444",
-          fillOpacity: 0.65,
+          fillOpacity: 0.5,
           level: "Very High Hazard",
           range: "0.543 – 0.667",
           badgeColor: "#991b1b",
@@ -80,7 +56,7 @@ export const useBoundaryLayers = ({
         return {
           color: "#c2410c",
           fillColor: "#f97316",
-          fillOpacity: 0.58,
+          fillOpacity: 0.45,
           level: "High Hazard",
           range: "0.497 – 0.543",
           badgeColor: "#c2410c",
@@ -92,7 +68,7 @@ export const useBoundaryLayers = ({
         return {
           color: "#ca8a04",
           fillColor: "#fde047",
-          fillOpacity: 0.55,
+          fillOpacity: 0.42,
           level: "Moderate Hazard",
           range: "0.456 – 0.497",
           badgeColor: "#854d0e",
@@ -104,7 +80,7 @@ export const useBoundaryLayers = ({
         return {
           color: "#4d7c0f",
           fillColor: "#84cc16",
-          fillOpacity: 0.5,
+          fillOpacity: 0.38,
           level: "Low Hazard",
           range: "0.416 – 0.456",
           badgeColor: "#3f6212",
@@ -115,7 +91,7 @@ export const useBoundaryLayers = ({
       return {
         color: "#14532d",
         fillColor: "#16a34a",
-        fillOpacity: 0.45,
+        fillOpacity: 0.34,
         level: "Very Low Hazard",
         range: "0.000 – 0.416",
         badgeColor: "#14532d",
@@ -123,344 +99,110 @@ export const useBoundaryLayers = ({
       };
     };
 
-    const addGeoJsonLayer = (
-      data,
-      layerRef,
-      color,
-      layerType = "assembly",
-      weight = 2,
-      fillOpacity = 0.05,
-    ) => {
+    // Flood risk grid: one coloured cell per feature, coloured by its flood index
+    const addFloodHazardLayer = (data, layerRef) => {
       if (layerRef.current) return;
 
-      const targetPane =
-        layerType === "gba_corporations"
-          ? "corporationsPane"
-          : layerType === "flood_hazard" ||
-            layerType === "valleys" ||
-            layerType === "greenspaces"
-          ? "catchmentsPane"
-          : "baseBoundariesPane";
-
       const layer = L.geoJSON(data, {
-        pane: targetPane,
+        pane: "catchmentsPane",
         smoothFactor: 0,
         style: (feature) => {
-          if (layerType === "flood_hazard") {
-            const hazard = getFloodHazardStyle(feature?.properties?._Floodmean);
-            return {
-              color: hazard.color,
-              weight: 1.0,
-              opacity: 0.9,
-              fillColor: hazard.fillColor,
-              fillOpacity: hazard.fillOpacity,
-            };
-          }
+          const hazard = getFloodHazardStyle(feature?.properties?._Floodmean);
           return {
-            color: color,
-            weight: weight,
-            opacity: 0.65,
-            fillColor: color,
-            fillOpacity: fillOpacity,
+            color: hazard.color,
+            weight: 1.0,
+            opacity: 0.55, // lighter cell borders so the grid doesn't dominate the map
+            fillColor: hazard.fillColor,
+            fillOpacity: hazard.fillOpacity,
           };
         },
         onEachFeature: (feature, leafletLayer) => {
           const props = feature.properties || {};
           let popupContent = "";
 
-          if (layerType === "flood_hazard") {
-            const floodMean = props._Floodmean;
-            const hazard = getFloodHazardStyle(floodMean);
+          const floodMean = props._Floodmean;
+          const hazard = getFloodHazardStyle(floodMean);
 
-            const corpsList =
-              props.corporations && props.corporations.length > 0
-                ? props.corporations.join(", ")
-                : props.corporations_str || props.corporation || "BBMP";
+          const corpsList =
+            props.corporations && props.corporations.length > 0
+              ? props.corporations.join(", ")
+              : props.corporations_str || props.corporation || "BBMP";
 
-            const wardsList =
-              props.wards && props.wards.length > 0
-                ? props.wards.join(", ")
-                : props.wards_str || props.wardName || "N/A";
+          const wardsList =
+            props.wards && props.wards.length > 0
+              ? props.wards.join(", ")
+              : props.wards_str || props.wardName || "N/A";
 
-            popupContent = `
-              <div class="font-sans min-w-[220px] max-w-[280px] bg-white text-slate-800 text-left">
-                <div style="background-color: ${hazard.fillColor};" class="px-3.5 py-2.5 pr-8 border-b border-black/10">
-                  <h4 class="m-0 text-sm font-black text-black tracking-tight leading-tight">Flood Hazard Index</h4>
+          popupContent = `
+            <div class="font-sans min-w-[220px] max-w-[280px] bg-white text-slate-800 text-left">
+              <div style="background-color: ${hazard.fillColor};" class="px-3.5 py-2.5 pr-8 border-b border-black/10">
+                <h4 class="m-0 text-sm font-black text-black tracking-tight leading-tight">Flood Hazard Index</h4>
+              </div>
+              <div class="p-3 flex flex-col gap-2 text-xs leading-normal">
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wider">Corporation Name:</span>
+                  <span class="font-bold text-slate-900 text-[11.5px]">${corpsList}</span>
                 </div>
-                <div class="p-3 flex flex-col gap-2 text-xs leading-normal">
-                  <div class="flex flex-col gap-0.5">
-                    <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wider">Corporation Name:</span>
-                    <span class="font-bold text-slate-900 text-[11.5px]">${corpsList}</span>
-                  </div>
-                  <div class="flex flex-col gap-0.5">
-                    <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wider">Ward Name:</span>
-                    <span class="font-semibold text-slate-800 text-[11.5px]">${wardsList}</span>
-                  </div>
-                  <div class="flex items-center justify-between pt-1.5 border-t border-slate-100">
-                    <span class="font-semibold text-slate-600">Flood Index:</span>
-                    <strong class="font-bold text-slate-900 text-xs">${typeof floodMean === "number" ? floodMean.toFixed(3) : "—"}</strong>
-                  </div>
-                  <div class="flex items-center justify-between pt-1 border-t border-slate-100">
-                    <span class="font-semibold text-slate-600">Hazard Class:</span>
-                    <span style="background-color: ${hazard.fillColor}25; color: ${hazard.color}; border: 1px solid ${hazard.color}50;" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md">
-                      ${hazard.level}
-                    </span>
-                  </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wider">Ward Name:</span>
+                  <span class="font-semibold text-slate-800 text-[11.5px]">${wardsList}</span>
+                </div>
+                <div class="flex items-center justify-between pt-1.5 border-t border-slate-100">
+                  <span class="font-semibold text-slate-600">Flood Index:</span>
+                  <strong class="font-bold text-slate-900 text-xs">${typeof floodMean === "number" ? floodMean.toFixed(3) : "—"}</strong>
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+                  <span class="font-semibold text-slate-600">Hazard Class:</span>
+                  <span style="background-color: ${hazard.fillColor}25; color: ${hazard.color}; border: 1px solid ${hazard.color}50;" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md">
+                    ${hazard.level}
+                  </span>
                 </div>
               </div>
-            `;
+            </div>
+          `;
 
-            leafletLayer.bindPopup(popupContent, {
-              className: "flood-hazard-popup-container",
-              closeButton: true,
-            });
+          leafletLayer.bindPopup(popupContent, {
+            className: "flood-hazard-popup-container",
+            closeButton: true,
+          });
 
-            leafletLayer.on("popupopen", (e) => {
-              const popupEl = e.popup.getElement();
-              if (popupEl) {
-                const wrapper = popupEl.querySelector(
-                  ".leaflet-popup-content-wrapper",
-                );
-                const content = popupEl.querySelector(".leaflet-popup-content");
-                const tip = popupEl.querySelector(".leaflet-popup-tip");
-                const closeBtn = popupEl.querySelector(
-                  ".leaflet-popup-close-button",
-                );
+          leafletLayer.on("popupopen", (e) => {
+            const popupEl = e.popup.getElement();
+            if (popupEl) {
+              const wrapper = popupEl.querySelector(
+                ".leaflet-popup-content-wrapper",
+              );
+              const content = popupEl.querySelector(".leaflet-popup-content");
+              const tip = popupEl.querySelector(".leaflet-popup-tip");
+              const closeBtn = popupEl.querySelector(
+                ".leaflet-popup-close-button",
+              );
 
-                if (wrapper) {
-                  wrapper.className +=
-                    " !p-0 !rounded-xl !overflow-hidden !shadow-2xl !bg-white";
-                  wrapper.style.border = "1px solid rgba(0,0,0,0.1)";
-                }
-                if (content) {
-                  content.className += " !m-0 !leading-relaxed";
-                }
-                if (tip) {
-                  tip.className += " !bg-white";
-                }
-                if (closeBtn) {
-                  closeBtn.className +=
-                    " !text-black !top-2 !right-2.5 !font-black !text-base !p-0 !w-5 !h-5 !flex !items-center !justify-center hover:!opacity-70";
-                }
+              if (wrapper) {
+                wrapper.className +=
+                  " !p-0 !rounded-xl !overflow-hidden !shadow-2xl !bg-white";
+                wrapper.style.border = "1px solid rgba(0,0,0,0.1)";
               }
-            });
-          } else if (layerType === "gba_wards") {
-            const wardName = props.wardName || "Unknown Ward";
-            const wardNameKn = props.wardNameKn || "";
-            const wardId = props.wardId || "N/A";
-            const ac = props.ac || "N/A";
-            const corp = props.corporation || "N/A";
-            popupContent = `
-              <div style="display: flex; flex-direction: column; text-align: left; padding: 4px; font-family: system-ui, -apple-system, sans-serif;">
-                <span style="font-size: 8.5px; font-weight: 800; letter-spacing: 0.5px; padding: 3px 6px; border-radius: 4px; align-self: flex-start; margin-bottom: 6px; text-transform: uppercase; background-color: ${color}20; color: ${color};">GBA WARD BOUNDARY</span>
-                <h4 style="margin: 0 0 4px 0; font-size: 13.5px; font-weight: 700; color: #0f172a;">${wardName}</h4>
-                <p style="margin: 4px 0 0 0; font-size: 11px; color: #64748b;">🏢 Corporation: <strong>${corp}</strong></p>
-                <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b;">🗳️ Assembly: <strong>${ac}</strong></p>
-                <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b;">🔑 Ward ID: <strong>${wardId}</strong></p>
-              </div>
-            `;
-            leafletLayer.bindPopup(popupContent);
-          } else if (layerType === "gba_corporations") {
-            const name = props.name || "Unknown Corporation";
-            const id = props.id || "N/A";
-            popupContent = `
-              <div style="display: flex; flex-direction: column; text-align: left; padding: 4px; font-family: system-ui, -apple-system, sans-serif;">
-                <span style="font-size: 8.5px; font-weight: 800; letter-spacing: 0.5px; padding: 3px 6px; border-radius: 4px; align-self: flex-start; margin-bottom: 6px; text-transform: uppercase; background-color: ${color}20; color: ${color};">GBA CORPORATION</span>
-                <h4 style="margin: 0 0 4px 0; font-size: 13.5px; font-weight: 700; color: #0f172a;">${name} Zone</h4>
-                <p style="margin: 4px 0 0 0; font-size: 11px; color: #64748b;">🔑 Zone ID: <strong>${id}</strong></p>
-              </div>
-            `;
-            leafletLayer.bindPopup(popupContent);
-          } else if (layerType === "valleys") {
-            const name = props.name || "Unknown Valley";
-            const area = props.area ? (props.area / 1000000).toFixed(2) : "N/A";
-            popupContent = `
-              <div style="display: flex; flex-direction: column; text-align: left; padding: 4px; font-family: system-ui, -apple-system, sans-serif;">
-                <span style="font-size: 8.5px; font-weight: 800; letter-spacing: 0.5px; padding: 3px 6px; border-radius: 4px; align-self: flex-start; margin-bottom: 6px; text-transform: uppercase; background-color: ${color}20; color: ${color};">VALLEY WATERSHED</span>
-                <h4 style="margin: 0 0 4px 0; font-size: 13.5px; font-weight: 700; color: #0f172a;">${name}</h4>
-                <p style="margin: 4px 0 0 0; font-size: 11px; color: #64748b;">📐 Catchment Area: <strong>${area} km²</strong></p>
-              </div>
-            `;
-            leafletLayer.bindPopup(popupContent);
-          } else if (layerType === "greenspaces") {
-            const name = props.name || "Unnamed Greenspace";
-            const nameKn = props.nameKn || "";
-            popupContent = `
-              <div style="display: flex; flex-direction: column; text-align: left; padding: 4px; font-family: system-ui, -apple-system, sans-serif;">
-                <span style="font-size: 8.5px; font-weight: 800; letter-spacing: 0.5px; padding: 3px 6px; border-radius: 4px; align-self: flex-start; margin-bottom: 6px; text-transform: uppercase; background-color: ${color}20; color: ${color};">GREENSPACE / RESERVOIR</span>
-                <h4 style="margin: 0 0 4px 0; font-size: 13.5px; font-weight: 700; color: #0f172a;">${name} ${nameKn ? `(${nameKn})` : ""}</h4>
-              </div>
-            `;
-            leafletLayer.bindPopup(popupContent);
-          } else {
-            const acName =
-              props.AC_NAME ||
-              props.ac_name ||
-              props.Name ||
-              "Unknown Assembly";
-            const acNameKn = props.AC_NAME_KN || "";
-            const acCode = props.AC_CODE || props.ac_code || "N/A";
-            const district = props.KGISDistri || props.district || "N/A";
-            popupContent = `
-              <div style="display: flex; flex-direction: column; text-align: left; padding: 4px; font-family: system-ui, -apple-system, sans-serif;">
-                <span style="font-size: 8.5px; font-weight: 800; letter-spacing: 0.5px; padding: 3px 6px; border-radius: 4px; align-self: flex-start; margin-bottom: 6px; text-transform: uppercase; background-color: ${color}20; color: ${color};">ASSEMBLY BOUNDARY</span>
-                <h4 style="margin: 0 0 4px 0; font-size: 13.5px; font-weight: 700; color: #0f172a;">${acName}</h4>
-                <p style="margin: 4px 0 0 0; font-size: 11px; color: #64748b;">🔑 AC Code: <strong>${acCode}</strong></p>
-                <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b;">📍 District Code: <strong>${district}</strong></p>
-              </div>
-            `;
-            leafletLayer.bindPopup(popupContent);
-          }
-
-          leafletLayer.on("click", () => {
-            const props = feature.properties || {};
-            let regionName =
-              props.AC_NAME ||
-              props.ac_name ||
-              props.Name ||
-              props.wardName ||
-              props.name ||
-              "Unknown Region";
-
-            // 1. Spatial matching using geometry
-            const matchingWells = (wellsRef.current || []).filter((w) =>
-              isPointInGeometry(w.lat, w.lng, feature.geometry),
-            );
-            const matchingProjects = (projectsRef.current || []).filter((p) =>
-              isPointInGeometry(p.lat, p.lng, feature.geometry),
-            );
-
-            // 2. Attribute-based matching as fallback/addition
-            let attrMatchingWells = [];
-            let attrMatchingProjects = [];
-
-            if (layerType === "gba_wards") {
-              const wName = (props.wardName || "").toLowerCase().trim();
-              const wId = String(props.wardId || "").trim();
-              attrMatchingWells = (wellsRef.current || []).filter(
-                (w) =>
-                  (w.wardName && w.wardName.toLowerCase().trim() === wName) ||
-                  (w.wardId && String(w.wardId).trim() === wId),
-              );
-              attrMatchingProjects = (projectsRef.current || []).filter(
-                (p) =>
-                  (p.wardName && p.wardName.toLowerCase().trim() === wName) ||
-                  (p.wardId && String(p.wardId).trim() === wId),
-              );
-            } else if (layerType === "gba_corporations") {
-              const corpName = (props.name || "").toLowerCase().trim();
-              attrMatchingWells = (wellsRef.current || []).filter(
-                (w) =>
-                  w.corporation &&
-                  w.corporation.toLowerCase().trim().includes(corpName),
-              );
-              attrMatchingProjects = (projectsRef.current || []).filter(
-                (p) =>
-                  p.corporation &&
-                  p.corporation.toLowerCase().trim().includes(corpName),
-              );
-            } else if (layerType === "assembly") {
-              const acName = (
-                props.AC_NAME ||
-                props.ac_name ||
-                props.Name ||
-                ""
-              )
-                .toLowerCase()
-                .trim();
-              attrMatchingWells = (wellsRef.current || []).filter(
-                (w) => w.ac && w.ac.toLowerCase().trim() === acName,
-              );
-              attrMatchingProjects = (projectsRef.current || []).filter(
-                (p) => p.ac && p.ac.toLowerCase().trim() === acName,
-              );
-            }
-
-            // Union matching lists (deduplicating by identifier)
-            const getUniqueAssets = (spatialList, attrList) => {
-              const map = new Map();
-              spatialList.forEach((item) =>
-                map.set(
-                  item._id || item._mb_row_id || item.wellName || item.projName,
-                  item,
-                ),
-              );
-              attrList.forEach((item) =>
-                map.set(
-                  item._id || item._mb_row_id || item.wellName || item.projName,
-                  item,
-                ),
-              );
-              return Array.from(map.values());
-            };
-
-            const finalWells = getUniqueAssets(
-              matchingWells,
-              attrMatchingWells,
-            );
-            const finalProjects = getUniqueAssets(
-              matchingProjects,
-              attrMatchingProjects,
-            );
-
-            console.log(
-              `%c🗺️ [REGION LAYER CLICK] - Type: ${layerType.toUpperCase()}`,
-              "color: #0284c7; font-weight: bold; font-size: 14px;",
-            );
-            console.log("Region Name:", regionName);
-            const filteredProps = { ...props };
-            delete filteredProps.wardNameKn;
-            delete filteredProps.acKn;
-            console.log("Region Properties:", filteredProps);
-            console.log(
-              `Assets present in this region (Total: ${finalWells.length + finalProjects.length}):`,
-            );
-            console.log(`- Wells (${finalWells.length}):`, finalWells);
-            console.log(`- Projects (${finalProjects.length}):`, finalProjects);
-
-            if (layerType === "gba_corporations") {
-              const corpName = props.name || "Corporation";
-              setSelectedItem({
-                isCorporation: true,
-                name: `${corpName} Corporation`,
-                zoneName: corpName,
-                color: color,
-                projectsCount: corpProjectCounts[corpName] || finalProjects.length || 0,
-                floodCount: corpFloodCounts[corpName] || 0,
-                regionId: props.id || "",
-              });
+              if (content) {
+                content.className += " !m-0 !leading-relaxed";
+              }
+              if (tip) {
+                tip.className += " !bg-white";
+              }
+              if (closeBtn) {
+                closeBtn.className +=
+                  " !text-black !top-2 !right-2.5 !font-black !text-base !p-0 !w-5 !h-5 !flex !items-center !justify-center hover:!opacity-70";
+              }
             }
           });
 
           leafletLayer.on("mouseover", () => {
-            if (layerType === "flood_hazard") {
-              leafletLayer.setStyle({
-                fillOpacity: 0.85,
-                weight: 1.0,
-              });
-            } else {
-              leafletLayer.setStyle({
-                fillOpacity: fillOpacity + 0.08,
-                weight: weight + 1,
-              });
-            }
+            leafletLayer.setStyle({ fillOpacity: 0.85, weight: 1.0 });
           });
 
           leafletLayer.on("mouseout", () => {
-            if (layerType === "flood_hazard") {
-              const hazard = getFloodHazardStyle(
-                feature?.properties?._Floodmean,
-              );
-              leafletLayer.setStyle({
-                fillOpacity: hazard.fillOpacity,
-                weight: 1.0,
-              });
-            } else {
-              leafletLayer.setStyle({
-                fillOpacity: fillOpacity,
-                weight: weight,
-              });
-            }
+            const hazard = getFloodHazardStyle(feature?.properties?._Floodmean);
+            leafletLayer.setStyle({ fillOpacity: hazard.fillOpacity, weight: 1.0 });
           });
         },
       }).addTo(map);
@@ -482,213 +224,13 @@ export const useBoundaryLayers = ({
       }
     };
 
-    // Layer 1: assemblyConst2 (General Assembly Boundaries)
-    if (showAssemblyConst2) {
-      if (!assemblyConst2LayerRef.current) {
-        setLoadingAssemblyConst2(true);
-        import("@/data/assembly_const2/assembly_const2.json")
-          .then((mod) => {
-            addGeoJsonLayer(
-              mod.default,
-              assemblyConst2LayerRef,
-              "#a855f7",
-              "assembly",
-              1.8,
-              0.06,
-            ); // Violet
-            setLoadingAssemblyConst2(false);
-          })
-          .catch((err) => {
-            console.error("Failed to load Assembly Boundaries layer:", err);
-            setLoadingAssemblyConst2(false);
-          });
-      }
-    } else {
-      if (assemblyConst2LayerRef.current) {
-        map.removeLayer(assemblyConst2LayerRef.current);
-        assemblyConst2LayerRef.current = null;
-      }
-    }
-
-    // Layer 2: bengaluruAssembly (Bengaluru Assemblies Map)
-    if (showBengaluruAssembly) {
-      if (!bengaluruAssemblyLayerRef.current) {
-        setLoadingBengaluruAssembly(true);
-        import("@/data/assembly_const2/bengaluru_assembly_const.json")
-          .then((mod) => {
-            addGeoJsonLayer(
-              mod.default,
-              bengaluruAssemblyLayerRef,
-              "#3b82f6",
-              "assembly",
-              1.8,
-              0.06,
-            ); // Blue
-            setLoadingBengaluruAssembly(false);
-          })
-          .catch((err) => {
-            console.error(
-              "Failed to load Bengaluru Assembly Boundaries layer:",
-              err,
-            );
-            setLoadingBengaluruAssembly(false);
-          });
-      }
-    } else {
-      if (bengaluruAssemblyLayerRef.current) {
-        map.removeLayer(bengaluruAssemblyLayerRef.current);
-        bengaluruAssemblyLayerRef.current = null;
-      }
-    }
-
-    // Layer 3: karnatakaAssembly (Karnataka Assemblies Map)
-    if (showKarnatakaAssembly) {
-      if (!karnatakaAssemblyLayerRef.current) {
-        setLoadingKarnatakaAssembly(true);
-        import("@/data/assembly_const2/karnataka_assembly_const.json")
-          .then((mod) => {
-            addGeoJsonLayer(
-              mod.default,
-              karnatakaAssemblyLayerRef,
-              "#10b981",
-              "assembly",
-              1.2,
-              0.03,
-            ); // Green
-            setLoadingKarnatakaAssembly(false);
-          })
-          .catch((err) => {
-            console.error(
-              "Failed to load Karnataka Assembly Boundaries layer:",
-              err,
-            );
-            setLoadingKarnatakaAssembly(false);
-          });
-      }
-    } else {
-      if (karnatakaAssemblyLayerRef.current) {
-        map.removeLayer(karnatakaAssemblyLayerRef.current);
-        karnatakaAssemblyLayerRef.current = null;
-      }
-    }
-
-    // Layer 4: GBA Wards Boundary
-    if (showGbaWards) {
-      if (!gbaWardsLayerRef.current) {
-        setLoadingGbaWards(true);
-        import("@/data/gba_wards.json")
-          .then((mod) => {
-            addGeoJsonLayer(
-              mod.default,
-              gbaWardsLayerRef,
-              "#f43f5e",
-              "gba_wards",
-              1.8,
-              0.06,
-            ); // Rose
-            setLoadingGbaWards(false);
-          })
-          .catch((err) => {
-            console.error("Failed to load GBA Wards Boundaries layer:", err);
-            setLoadingGbaWards(false);
-          });
-      }
-    } else {
-      if (gbaWardsLayerRef.current) {
-        map.removeLayer(gbaWardsLayerRef.current);
-        gbaWardsLayerRef.current = null;
-      }
-    }
-
-    // Layer 5: GBA Corporations Boundary
-    if (showGbaCorporations) {
-      if (!gbaCorporationsLayerRef.current) {
-        addGeoJsonLayer(
-          gbaCorporationsGeo,
-          gbaCorporationsLayerRef,
-          "#db2777",
-          "gba_corporations",
-          2.2,
-          0.22,
-        ); // Deep Rose/Pink
-      }
-    } else {
-      if (gbaCorporationsLayerRef.current) {
-        map.removeLayer(gbaCorporationsLayerRef.current);
-        gbaCorporationsLayerRef.current = null;
-      }
-    }
-
-    // Layer 6: Valleys Boundary
-    if (showValleys) {
-      if (!valleysLayerRef.current) {
-        setLoadingValleys(true);
-        import("@/data/valleys.json")
-          .then((mod) => {
-            addGeoJsonLayer(
-              mod.default,
-              valleysLayerRef,
-              "#06b6d4",
-              "valleys",
-              1.8,
-              0.06,
-            ); // Cyan
-            setLoadingValleys(false);
-          })
-          .catch((err) => {
-            console.error("Failed to load Valleys layer:", err);
-            setLoadingValleys(false);
-          });
-      }
-    } else {
-      if (valleysLayerRef.current) {
-        map.removeLayer(valleysLayerRef.current);
-        valleysLayerRef.current = null;
-      }
-    }
-
-    // Layer 7: Greenspaces Boundary
-    if (showGreenspaces) {
-      if (!greenspacesLayerRef.current) {
-        setLoadingGreenspaces(true);
-        import("@/data/greenspaces.json")
-          .then((mod) => {
-            addGeoJsonLayer(
-              mod.default,
-              greenspacesLayerRef,
-              "#15803d",
-              "greenspaces",
-              1.5,
-              0.22,
-            ); // Forest Green
-            setLoadingGreenspaces(false);
-          })
-          .catch((err) => {
-            console.error("Failed to load Greenspaces layer:", err);
-            setLoadingGreenspaces(false);
-          });
-      }
-    } else {
-      if (greenspacesLayerRef.current) {
-        map.removeLayer(greenspacesLayerRef.current);
-        greenspacesLayerRef.current = null;
-      }
-    }
-
-    // Layer 8: Flood Hazard Map (JasinS)
+    // Flood Risk Map (flood_risk_map layer from the database)
     if (showNewFloodRisk) {
       if (!floodHazardLayerRef.current) {
         setLoadingFloodHazard(true);
-        import("@/data/flood_hazard_jasin.json")
-          .then((mod) => {
-            addGeoJsonLayer(
-              mod.default,
-              floodHazardLayerRef,
-              "#ef4444",
-              "flood_hazard",
-              1.5,
-              0.48,
-            );
+        fetchLayer("flood_risk_map")
+          .then((geo) => {
+            addFloodHazardLayer(geo, floodHazardLayerRef);
             setLoadingFloodHazard(false);
           })
           .catch((err) => {
@@ -722,7 +264,8 @@ export const useBoundaryLayers = ({
         });
       }
 
-      const filteredFeatures = (gbaCorporationsGeo.features || []).filter((f) =>
+      // Loaded on page load by DataLayersView (sites / projects wait for it)
+      const filteredFeatures = (getLoadedLayer("gba_corporations")?.features || []).filter((f) =>
         activeRegions.has(f.properties?.name)
       );
 
@@ -995,13 +538,6 @@ export const useBoundaryLayers = ({
       }
     }
   }, [
-    showAssemblyConst2,
-    showBengaluruAssembly,
-    showKarnatakaAssembly,
-    showGbaWards,
-    showGbaCorporations,
-    showValleys,
-    showGreenspaces,
     showNewFloodRisk,
     showFloodingHotspots,
     browseByCorporations,

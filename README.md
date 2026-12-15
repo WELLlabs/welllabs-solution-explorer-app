@@ -99,7 +99,7 @@ bangalore-mern-application/
 ├── devops/                      # buildspec.yml, nginx config, systemd units, deploy scripts
 ├── docs/                        # Documentation suite
 ├── backend/
-│   ├── server.js                # Entry point (loads src/server.js)
+│   ├── server.js                # The whole API: config, routes and controllers
 │   ├── data/                    # Legacy projects / wells JSON seed files
 │   ├── scripts/
 │   │   ├── importFromGoogleSheets.js   # Google Sheet → BGG sites and interventions
@@ -159,9 +159,9 @@ SMTP_PORT=587
 SMTP_USER=your_smtp_username
 SMTP_PASS=your_smtp_password
 MAIL_FROM="Climate Solutions <no-reply@climatesolutions.ai>"
-# CONSULTANT_EMAIL_WELLLABS=team@example.org   # override a consultant inbox (see src/config/consultants.js)
+# CONSULTANT_EMAIL_WELLLABS=team@example.org   # override a consultant inbox (see CONSULTANTS in server.js)
 
-# Google sign-in: optional override. The public client ID is already set in src/config/google.js
+# Google sign-in: optional override. The public client ID is already set in server.js (Google sign-in section)
 # GOOGLE_CLIENT_ID=your_client_id.apps.googleusercontent.com
 
 # Google Sheets import
@@ -253,7 +253,7 @@ Admin portal → **Data Import**. Three ways to add data, all validated before a
 | Funding commitments | `fundings` | `commitment_id` | `commitment_id`, `intervention_id` (must exist), `funder_name`, `amount` (₹) |
 
 *   Rows with a matching ID are updated; others are added. The wells layer has no ID, so uploading the same file twice creates duplicates.
-*   Common column names are accepted (`lat`, `lng`, `lon`, `name`, `well_name`, `hotspot_id`, ...). Field definitions live in `backend/src/modules/admin/layers.js`.
+*   Common column names are accepted (`lat`, `lng`, `lon`, `name`, `well_name`, `hotspot_id`, ...). Field definitions live in `LAYERS` in `backend/server.js` (ADMIN section).
 *   Up to **5,000 rows** per upload (request limit 10 MB). Invalid rows are listed with the reason and skipped.
 *   Every import is recorded in the audit trail.
 

@@ -5,6 +5,7 @@ import { PERSONAS } from '@/utils/roleFieldsConfig';
 import GoogleSignInButton from '@/components/GoogleSignInButton';
 import LegalLinks from '@/components/LegalLinks';
 import AuthBackground from '@/components/Authbackground';
+import Header from '@/components/Header';
 
 const Login = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -165,15 +166,18 @@ const Login = () => {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center p-3 sm:p-6 md:p-8 overflow-x-hidden font-sans select-none bg-gradient-to-b from-[#EBF2E8] via-[#F5F8F3] to-[#FFFFFF]">
-      {/* ========================================================================= */}
-<AuthBackground />
+    <div className="relative min-h-screen w-full flex flex-col overflow-x-hidden font-sans select-none bg-[#c9d8bd]">
+      <AuthBackground />
 
-      {/* ========================================================================= */}
-      {/* MAIN FROSTED GLASS CONTAINER */}
-      {/* ========================================================================= */}
-      <div className={`relative z-10 w-full ${mode === 'signin' ? 'max-w-[420px]' : 'max-w-[480px]'} my-3 sm:my-6 transition-all duration-300`}>
-        <div className="relative bg-white/95 backdrop-blur-2xl rounded-3xl sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_60px_-15px_rgba(52,119,69,0.14)] border border-[#C8D7BC]/80 max-h-[94vh] overflow-y-auto">
+      {/* Same site header as the rest of the app, so login doesn't feel detached */}
+      <div className="relative z-[1000]">
+        <Header user={null} />
+      </div>
+
+      <main className="relative z-10 flex-1 flex items-center justify-center p-3 sm:p-6 md:p-8">
+      {/* Width matches Google's 400px button cap so both buttons line up */}
+      <div className={`w-full ${mode === 'signin' ? 'max-w-[420px]' : 'max-w-[456px]'} my-3 sm:my-6`}>
+        <div className="relative bg-white rounded-3xl sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_60px_-15px_rgba(31,42,36,0.25)] border border-[#C8D7BC]/80">
 
           {/* Back to Role Selection Button */}
           <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#C8D7BC]/40">
@@ -208,7 +212,7 @@ const Login = () => {
                 ? `Sign in as ${personaConfig.label} to access Bengaluru’s flood maps and resilience projects.`
                 : mode === 'google_complete'
                 ? 'We got your verified Google details! Please complete the required role specifics to enter the map.'
-                : `Join Solution Explorer as ${personaConfig.label} to plan, fund, and build a water-secure Bengaluru.`}
+                : `Join Climate Solutions as ${personaConfig.label} to plan, fund, and build a water-secure Bengaluru.`}
             </p>
           </div>
 
@@ -264,11 +268,9 @@ const Login = () => {
 
             {/* Email Field */}
             <div>
-              {mode !== 'signin' && (
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Email Address *
-                </label>
-              )}
+              <label htmlFor="auth-email" className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Email Address{mode !== 'signin' && ' *'}
+              </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -277,10 +279,12 @@ const Login = () => {
                   </svg>
                 </div>
                 <input
+                  id="auth-email"
                   type="email"
+                  autoComplete="email"
                   required
                   disabled={mode === 'google_complete'}
-                  placeholder="Email Address"
+                  placeholder="name@organisation.org"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className={`w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all ${
@@ -293,11 +297,9 @@ const Login = () => {
             {/* Password Field (Required for Sign In or Direct Email Register) */}
             {mode !== 'google_complete' && (
               <div>
-                {mode !== 'signin' && (
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Password *
-                  </label>
-                )}
+                <label htmlFor="auth-password" className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Password{mode !== 'signin' && ' *'}
+                </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -306,9 +308,11 @@ const Login = () => {
                     </svg>
                   </div>
                   <input
+                    id="auth-password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                     required
-                    placeholder="Password"
+                    placeholder={mode === 'signin' ? 'Enter your password' : 'Create a password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-10 pr-10 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
@@ -318,6 +322,7 @@ const Login = () => {
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                     tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? (
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -427,7 +432,7 @@ const Login = () => {
                             cinNumber: e.target.value.toUpperCase(),
                           })
                         }
-                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all text-[#1F2A24] font-mono placeholder:text-[#6E6455]/60"
+                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all text-[#1F2A24] tracking-wide"
                       />
                     </div>
                     <p className="text-[10.5px] text-slate-400 mt-1 pl-1">
@@ -436,131 +441,137 @@ const Login = () => {
                   </div>
                 )}
 
-                {/* Phone & Address Grid (Both Required) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Phone Number *
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                    </div>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+91 9876543210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
+                    />
+                  </div>
+                </div>
+
+                {/* Extra profile details: optional, can be filled in later */}
+                <details className="group rounded-xl border border-[#C8D7BC] bg-[#F4F6F2]/60">
+                  <summary className="flex items-center justify-between gap-2 px-3.5 py-3 cursor-pointer list-none text-[13px] font-semibold text-[#1F2A24] [&::-webkit-details-marker]:hidden">
+                    <span>
+                      Tell us more about your work{' '}
+                      <span className="font-normal text-[#6E6455]">(optional)</span>
+                    </span>
+                    <svg className="w-4 h-4 text-[#6E6455] transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <div className="space-y-3 sm:space-y-3.5 px-3.5 pb-3.5">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Address / Location
+                      </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                            <circle cx="12" cy="10" r="3" />
+                          </svg>
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="e.g. Indiranagar"
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                          className="w-full pl-9 pr-3 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
+                        />
+                      </div>
+                    </div>
+
+                  {/* Profile / Bio / Summary (optional) */}
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      Phone Number *
+                      Profile / Designation
                     </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                        </svg>
-                      </div>
-                      <input
-                        type="tel"
-                        required
-                        placeholder="+91 9876543210"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      placeholder="e.g. Sustainability Lead"
+                      value={profile}
+                      onChange={(e) => setProfile(e.target.value)}
+                      className="w-full px-3.5 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
+                    />
                   </div>
 
+                  {/* Areas of Interest Text Input (optional) */}
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      Address / Location *
+                      Areas of Interest
                     </label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                          <circle cx="12" cy="10" r="3" />
+                          <circle cx="12" cy="12" r="10" />
+                          <circle cx="12" cy="12" r="4" />
+                          <line x1="4.93" y1="4.93" x2="9.17" y2="9.17" />
+                          <line x1="14.83" y1="14.83" x2="19.07" y2="19.07" />
+                          <line x1="14.83" y1="9.17" x2="19.07" y2="4.93" />
+                          <line x1="4.93" y1="19.07" x2="9.17" y2="14.83" />
                         </svg>
                       </div>
                       <input
                         type="text"
-                        required
-                        placeholder="e.g. Indiranagar, Bengaluru"
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
+                          placeholder="e.g. Lakes, Bioswales"
+                        value={areasOfInterest}
+                        onChange={(e) => setAreasOfInterest(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
                       />
                     </div>
                   </div>
-                </div>
 
-                {/* Profile / Bio / Summary (Required) */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Profile / Designation *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Lead Sustainability Officer, Landscape Architect, Citizen Activist"
-                    value={profile}
-                    onChange={(e) => setProfile(e.target.value)}
-                    className="w-full px-3.5 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
-                  />
-                </div>
-
-                {/* Areas of Interest Text Input (Required) */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Areas of Interest *
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <circle cx="12" cy="12" r="4" />
-                        <line x1="4.93" y1="4.93" x2="9.17" y2="9.17" />
-                        <line x1="14.83" y1="14.83" x2="19.07" y2="19.07" />
-                        <line x1="14.83" y1="9.17" x2="19.07" y2="4.93" />
-                        <line x1="4.93" y1="19.07" x2="9.17" y2="14.83" />
-                      </svg>
+                  {/* Focus Themes Text Input (optional) */}
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Focus Themes
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                          <line x1="4" y1="22" x2="4" y2="15" />
+                        </svg>
+                      </div>
+                      <input
+                        type="text"
+                          placeholder="e.g. Flood mitigation"
+                        value={focusThemes}
+                        onChange={(e) => setFocusThemes(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
+                      />
                     </div>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Lakes & Wetlands, Bioswales, Groundwater Recharge"
-                      value={areasOfInterest}
-                      onChange={(e) => setAreasOfInterest(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
+                  </div>
+
+                  {/* Past Projects (optional) */}
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Past Projects / Experience
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Describe your previous climate, urban, or infrastructure projects..."
+                      value={pastProjects}
+                      onChange={(e) => setPastProjects(e.target.value)}
+                      className="w-full p-3 rounded-xl text-base sm:text-sm bg-[#f2f4f7] hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all resize-none"
                     />
                   </div>
-                </div>
-
-                {/* Focus Themes Text Input (Required) */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Focus Themes *
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                        <line x1="4" y1="22" x2="4" y2="15" />
-                      </svg>
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Flood Mitigation, Water Security, Urban Ecology"
-                      value={focusThemes}
-                      onChange={(e) => setFocusThemes(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl bg-[#f2f4f7] text-base sm:text-sm hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all"
-                    />
                   </div>
-                </div>
-
-                {/* Past Projects (Required) */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Past Projects / Experience *
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    placeholder="Describe your previous climate, urban, or infrastructure projects..."
-                    value={pastProjects}
-                    onChange={(e) => setPastProjects(e.target.value)}
-                    className="w-full p-3 rounded-xl text-base sm:text-sm bg-[#f2f4f7] hover:bg-[#ebedf1] focus:bg-white focus:ring-2 focus:ring-[#3669A9]/30 focus:border-[#3669A9] border border-[#A99E8A]/30 transition-all resize-none"
-                  />
-                </div>
+                </details>
               </div>
             )}
 
@@ -574,7 +585,7 @@ const Login = () => {
                 {submitting ? (
                   <span>Processing...</span>
                 ) : mode === 'signin' ? (
-                  <span>Get Started</span>
+                  <span>Sign in</span>
                 ) : mode === 'google_complete' ? (
                   <span>Complete &amp; Explore Map →</span>
                 ) : (
@@ -628,6 +639,7 @@ const Login = () => {
           </div>
         </div>
       </div>
+      </main>
     </div>
   );
 };

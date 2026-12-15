@@ -1,0 +1,15 @@
+{
+  "name": "climate-solutions-tests",
+  "private": true,
+  "description": "Tests for the main features. Run before pushing to dev: cd tests && npm test",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --import ./helpers/register-hooks.mjs \"backend/*.test.js\" \"frontend/*.test.mjs\"",
+    "test:backend": "node --test --test-concurrency=1 \"backend/*.test.js\"",
+    "test:frontend": "node --test --import ./helpers/register-hooks.mjs \"frontend/*.test.mjs\""
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.4.0",
+    "supertest": "^7.3.2"
+  }
+}

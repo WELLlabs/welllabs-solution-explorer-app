@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const { roleForPersona } = require('../modules/auth/auth.controller');
+const { roleForPersona } = require('./roles');
 
 // Users saved before the 'Pending' role was removed would fail schema validation on save,
 // and NGO designers were previously given the 'Consultant' role

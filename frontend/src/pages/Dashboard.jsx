@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { Navigate, useParams, useNavigate } from 'react-router-dom';
+import { Navigate, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '@/context/AuthContext';
 import Header from '@/components/Header';
 import BggIntroduction from '@/components/BggIntroduction';
@@ -22,7 +22,8 @@ const BACK_ROW_CLASS = {
   casestudy: 'w-full px-4 sm:px-6 lg:px-10 xl:px-12',
   newprojects: 'w-full max-w-[1400px] xl:max-w-[1680px] 2xl:max-w-[2100px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10',
   usermanagement: 'max-w-[1400px] mx-auto w-full px-4 sm:px-6 lg:px-8',
-  designcalculator: 'mx-auto w-full px-6 sm:px-10',
+  // Same 1200px column as the calculator's map (+ its px-10 padding on each side)
+  designcalculator: 'mx-auto w-full max-w-[calc(1200px+5rem)] px-6 sm:px-10',
 };
 
 const UPLOAD_SITE_STEPS = [
@@ -58,17 +59,19 @@ const Dashboard = () => {
   const SHOW_PLATFORM_TAB = true;
 
   // Custom Workspace Tabs System driven by URL path name
+  const location = useLocation();
   const { activeTab: urlActiveTab } = useParams();
   const navigate = useNavigate();
-  const activeTab = urlActiveTab || (user ? 'dashboard' : 'home');
+  const isTourRoute = location.pathname === '/tour' || location.pathname === '/dashboard/tour';
+  const activeTab = isTourRoute ? 'dashboard' : (urlActiveTab || (user ? 'dashboard' : 'home'));
 
   // If user is already authenticated and visits /home or presses back to landing page,
   // automatically redirect them to /dashboard so they cannot go back to pre-login screens
   useEffect(() => {
-    if (!authLoading && user && (!urlActiveTab || urlActiveTab === 'home')) {
+    if (!authLoading && user && (!urlActiveTab || urlActiveTab === 'home') && !isTourRoute) {
       navigate('/dashboard', { replace: true });
     }
-  }, [user, authLoading, urlActiveTab, navigate]);
+  }, [user, authLoading, urlActiveTab, isTourRoute, navigate]);
 
   // Shocking news linking state
   const [highlightedCaseTitle, setHighlightedCaseTitle] = useState(null);
@@ -151,7 +154,7 @@ const Dashboard = () => {
 
         {/* 2. DASHBOARD VIEW (consists of DataLayersView as the main map interface) */}
         {showMainViews && activeTab === 'dashboard' && (
-          <DataLayersView />
+          <DataLayersView forceTour={isTourRoute} />
         )}
 
         {/* 3. CASE STUDY VIEW */}

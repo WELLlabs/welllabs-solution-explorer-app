@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "@/utils/api";
-import floodPointsGeo from "@/data/flood_points.json";
-
-const BUILT_IN_FEATURES = floodPointsGeo.features || [];
+import { fetchLayer } from "@/utils/mapLayers";
 
 const toFeature = (h) => ({
   type: "Feature",
@@ -21,20 +19,26 @@ const toFeature = (h) => ({
   },
 });
 
-/** Built-in flood hotspots plus any imported by an admin. */
+/**
+ * Flood hotspots from the `flood_hotspots` layer plus any an admin added
+ * (`admin_flood_hotspots`, served by /api/flood-hotspots).
+ * Waits for gba_corporations too, so hotspot → corporation lookups are exact.
+ */
 export const useFloodHotspots = () => {
-  const [features, setFeatures] = useState(BUILT_IN_FEATURES);
+  const [features, setFeatures] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .get("/flood-hotspots")
-      .then(({ data }) => {
-        if (!cancelled && Array.isArray(data) && data.length) {
-          setFeatures([...BUILT_IN_FEATURES, ...data.map(toFeature)]);
-        }
-      })
-      .catch(() => {});
+    Promise.all([
+      fetchLayer("flood_hotspots").catch(() => null),
+      api.get("/flood-hotspots").then(({ data }) => data).catch(() => []),
+      fetchLayer("gba_corporations").catch(() => null),
+    ]).then(([layer, adminHotspots]) => {
+      if (cancelled) return;
+      const seeded = layer?.features || [];
+      const admin = Array.isArray(adminHotspots) ? adminHotspots.map(toFeature) : [];
+      setFeatures([...seeded, ...admin]);
+    });
     return () => {
       cancelled = true;
     };

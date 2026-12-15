@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import api, { getBaseURL } from '@/utils/api';
-import catchments from '@/data/subcatchments2km.json';
+import { useMapLayer } from '@/utils/mapLayers';
 import { isPointInGeometry } from '@/utils/geoUtils';
 
 const RAIN_OPTIONS = [
@@ -28,11 +28,13 @@ const selectedStyle = {
   fillOpacity: 0.45,
 };
 
-const catchmentByFid = new Map(
-  catchments.features.map((feature) => [feature.properties.fid, feature.properties]),
-);
-
 export default function DesignCalculator({ children }) {
+  // Sub-catchment polygons from the `subcatchments` layer in the database
+  const catchments = useMapLayer('subcatchments');
+  const catchmentByFid = useMemo(
+    () => new Map((catchments?.features || []).map((feature) => [feature.properties.fid, feature.properties])),
+    [catchments],
+  );
   const [searchParams] = useSearchParams();
   const startLat = parseFloat(searchParams.get('lat'));
   const startLng = parseFloat(searchParams.get('lng'));
@@ -64,7 +66,7 @@ export default function DesignCalculator({ children }) {
   clearRef.current = clearSelection;
 
   useEffect(() => {
-    if (!mapNode.current || mapRef.current) return;
+    if (!catchments || !mapNode.current || mapRef.current) return;
     const map = L.map(mapNode.current, { zoomControl: false });
     L.control.zoom({ position: 'topright' }).addTo(map);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -135,7 +137,7 @@ export default function DesignCalculator({ children }) {
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [catchments]);
 
   useEffect(() => {
     if (selectedFid == null || !rainEvent) {
@@ -178,9 +180,11 @@ export default function DesignCalculator({ children }) {
     : 'Choose a rain event.';
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[#1F2A24]" onClick={clearSelection}>
+    // Inside the dashboard (children passed) the page already paints the background;
+    // painting it again here doubles the translucent tint and leaves a seam under the Back row
+    <div className={`min-h-screen text-[#1F2A24] ${children ? '' : 'bg-[var(--bg-page)]'}`} onClick={clearSelection}>
       <div className="mx-auto flex min-h-screen w-full flex-col px-6 sm:px-10">
-      <header className="pt-8 pb-2">
+      <header className="mx-auto w-full max-w-[1200px] pt-6 pb-1">
         <h1 className="m-0 text-2xl font-bold tracking-tight sm:text-3xl">Design calculator</h1>
       </header>
       <div className="mx-auto flex w-full max-w-[1200px] flex-col items-stretch justify-center gap-5 py-6 lg:flex-row">
